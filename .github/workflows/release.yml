@@ -1,0 +1,71 @@
+name: Manual release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  candidate:
+    name: Validate release candidate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the default branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          if [ "$REF_TYPE" != "branch" ] || [ "$REF_NAME" != "$DEFAULT_BRANCH" ]; then
+            echo "Release dispatch must target the repository default branch ($DEFAULT_BRANCH)." >&2
+            exit 1
+          fi
+
+      - name: Check out the dispatched commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Validate version metadata
+        shell: bash
+        run: |
+          if [ ! -f VERSION ] || [ ! -f CHANGELOG.md ]; then
+            echo "Release packaging/publishing is not configured: VERSION and CHANGELOG.md are required." >&2
+            exit 1
+          fi
+
+          version="$(tr -d '\r\n' < VERSION)"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "VERSION must contain one valid version on a single line." >&2
+            exit 1
+          fi
+
+          if ! grep -Eq "^##[[:space:]]+\\[?v?${version//./\\.}\\]?[[:space:]]*$" CHANGELOG.md; then
+            echo "CHANGELOG.md must contain a matching section for version $version." >&2
+            exit 1
+          fi
+
+      - name: Stop until release packaging is implemented
+        run: |
+          echo "Release packaging/publishing is not configured for this project." >&2
+          echo "Add and verify project-specific tests, build, artifact, signing, and publishing steps before enabling releases." >&2
+          exit 1
+
+  publish:
+    name: Publish release
+    needs: candidate
+    if: ${{ needs.candidate.result == 'success' }}
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - name: Stop until protected publishing is configured
+        run: |
+          echo "Publishing is disabled until the release environment approval gate and least-privilege publishing identity are configured and verified." >&2
+          exit 1
