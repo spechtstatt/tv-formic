@@ -1,0 +1,20 @@
+[Unit]
+Description=Futro television test display
+After=systemd-user-sessions.service
+Conflicts=getty@tty2.service tv-formic-test.service
+After=getty@tty2.service tv-formic-test.service
+
+[Service]
+User=ber
+PAMName=login
+Environment=HOME=/home/ber
+TTYPath=/dev/tty2
+StandardInput=tty-force
+TTYReset=yes
+TTYVHangup=yes
+ExecStart=/usr/bin/xinit /home/ber/src/futro-test-lab/session.sh -- :0 vt2 -keeptty
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

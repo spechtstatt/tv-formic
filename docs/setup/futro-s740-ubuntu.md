@@ -1,0 +1,38 @@
+# FUTRO S740 Ubuntu test setup
+
+Status: a record of the development machine as observed on 2026-12-23, not a tested installer or a production image. The machine identifies itself as a Fujitsu FUTRO S740. Hardware, interface names, Ubuntu packages, Snap behavior and user accounts may differ on another installation.
+
+## Purpose
+
+Make the initial playback and agent-operated test setup reproducible without assuming that today's machine is the only one. Application deployment, unattended remote control and reliable recovery still need a separately tested installation process. Do not copy credentials, Wi-Fi secrets, Firefox profiles or screenshots into the repository.
+
+## What was installed and tested
+
+- Ubuntu with SSH access as normal user `ber`; Xorg, xinit, Openbox and Firefox Snap for a minimal graphical session; MPV for media playback. A full desktop environment was not required.
+- PipeWire, pipewire-pulse and WirePlumber were installed; the user services were enabled during investigation. The 10.1-inch test monitor did not provide a verified audio output. Audio on the target Sony TV remains untested.
+- Firefox uses a dedicated local test profile at `~/snap/firefox/common/tv-formic-test`; DRM playback was manually enabled and Widevine downloaded through Firefox. Treat the profile as sensitive. ORF 1 live played after a manual Play action, but autoplay is not yet resolved. ORF's normal access and DRM restrictions apply.
+- Host Intel VA-API drivers were not installed. An Intel driver extracted temporarily was used for a successful headless MPV H.264 hardware-decoding test. This was not an installed configuration and Firefox hardware decoding remains unconfirmed. See [the video decoding experiment](../experiments/2026-12-23-video-decoding.md).
+
+## Graphical test session
+
+A systemd service was installed as `/etc/systemd/system/futro-test-lab.service` and enabled. It starts Xorg on `tty2`, Openbox and Firefox as `ber` and uses `/home/ber/src/futro-test-lab/session.sh`. This was confirmed to start after a reboot, and an agent could access the display from SSH. The Firefox/ORF Play action is still manual. The service conflicts with the earlier transient test service and the `tty2` login prompt; switching it on interrupts any session currently using that terminal.
+
+The [test lab files](../../tools/futro-test-lab/) are a snapshot of the setup used on this machine. **They have hard-coded user, home and `tty2` paths and are not an installer.** Review and adapt the service, Firefox profile and session script before using them on a new machine. The service depends on a local directory outside the repository; placing these files in the repository alone does not install or activate it. Test boot and recovery on the new machine before relying on it.
+
+The local `display.py` uses locally extracted Ubuntu `xdotool` and `libxdo3` packages under `local/`, plus X11 access as the display user. It can inspect the focused window, send keys, wake the screen and capture a screenshot. The original machine's extracted binaries, profile and screenshots are not included. Display access is powerful: it can reveal on-screen information and control the active session. Do not expose X11 over the network; use authorized SSH access. The simple screenshot implementation assumes a 24-bit RGB X11 display, and protected or overlay video may not be capturable.
+
+Xorg screen blanking and DPMS were disabled manually for an earlier session to keep video visible. Those changes were session-specific, not a verified persistent setting. The intended application policy is to keep the screen awake during playback and optionally blank an idle menu, with the first input waking it without activating another action.
+
+## Boot observations and machine-specific changes
+
+After reboot, the machine connected using Wi-Fi, but `systemd-networkd-wait-online` waited for the disconnected `eno1` Ethernet interface and timed out after two minutes. A Netplan override was installed at `/etc/netplan/90-futro-optional-ethernet.yaml` using the [example file](../../tools/futro-test-lab/90-futro-optional-ethernet.yaml). `netplan generate` completed. **The override has not yet been verified by reboot.** `eno1` is this machine's interface name; inspect the actual network configuration and connectivity before adapting it. An optional Ethernet interface should not prevent later use of Ethernet, but this too needs testing. Avoid applying network changes remotely without a recovery plan, as a mistake can sever SSH access.
+
+`thermald` repeatedly failed with `Non mobile platform` and was disabled on this machine. Linux exposed CPU thermal sensors, but thermal behavior and cooling under sustained load have not been verified. This is a machine-specific diagnostic decision, not a general instruction to disable thermal management. Verify platform, firmware, kernel thermal protection and temperatures before deciding what another device needs.
+
+## Work needed for a reusable setup
+
+1. Turn the verified pieces into parameterized, idempotent scripts or packages with explicit user, device, display and network choices; do not assume `/home/ber`, `tty2` or `eno1`.
+2. Test installation, reboot, an unavailable network, service restart and rollback on a fresh machine. Preserve unrelated network settings and existing user data.
+3. Set up audio and hardware decoding and measure them on the actual TV and target workload. Do not claim that a capability query proves browser decoding uses the GPU.
+4. Provide a way to manage the service and run diagnostics remotely with least privilege; avoid running the AI agent as root or adding blanket passwordless sudo.
+5. Keep provider accounts and authentication local and secure, and validate display sleep, playback recovery and startup separately.
