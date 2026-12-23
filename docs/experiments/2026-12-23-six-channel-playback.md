@@ -6,7 +6,7 @@ Date: 2026-12-23, approximately 20:45–21:00 UTC. These observations apply to t
 
 The Futro ran Firefox Snap in the existing Xorg/Openbox session and MPV on the same display. The agent controlled the session over SSH and inspected local screenshots. For direct streams, MPV also ran a bounded 60-video-frame check with null audio and video outputs. This confirms short decoding progress, not sustained playback. France 24 and 3sat were subsequently displayed full-screen with MPV and screenshots were inspected. ORF 1 and ORF 2 were inspected in the official browser player. No screenshot is included in the repository.
 
-The attached monitor has no verified speakers. Audio tracks were detected by MPV, but audible sound was not tested. No sustained stability, power consumption, Firefox hardware decoding, startup time benchmark or actual television output was measured. Several probes ran concurrently, so their timings are not clean performance measurements. Screenshot evidence cannot by itself prove uninterrupted motion.
+The attached monitor has no verified speakers. Audio tracks were detected by MPV, but audible sound was not tested. No sustained stability, power consumption, Firefox hardware decoding, startup time benchmark or actual television output was measured. Several probes ran concurrently, so their timings are not clean performance measurements. Screenshot evidence cannot by itself prove uninterrupted motion. The user watched during the experiment and reported that playback looked smooth; the observation was not attributed to a specific channel or measured over a prolonged period.
 
 ## Results
 
