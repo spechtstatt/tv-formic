@@ -21,6 +21,12 @@ The attached monitor has no verified speakers. Audio tracks were detected by MPV
 
 ARTE, ZDF and 3sat URLs were discovered through public directories such as [IPTV-org](https://github.com/iptv-org/iptv/blob/master/streams/fr.m3u) and [Free-TV](https://github.com/Free-TV/IPTV/blob/master/lists/germany.md). A URL hosted on a broadcaster-named delivery domain and a successful response do not by themselves establish a supported public integration or future rights. The France 24 domain URL was likewise discovered in a public listing, not supplied by an official integration API. Confirm provider terms before using any direct endpoint in the application. No geographical or access restriction was bypassed.
 
+## Follow-up: Windows comparison
+
+The user subsequently reported that ARTE live worked in Microsoft Edge on a Windows 11 notebook on the same Wi-Fi. The exact notebook URL and network path have not yet been confirmed, so this is not yet a controlled same-page comparison. A new, separate Firefox profile on the Futro also showed “Direct non disponible” at `https://www.arte.tv/fr/direct/`, after declining optional cookies. A locally extracted Chrome could not start because its sandbox helper was not installed with the required privileges; no comparison result can be inferred from that failure. Further investigation should compare exact URLs, browser and connection behavior without bypassing restrictions.
+
+ARTE Boutique's [Linux offline-player instructions](https://support.boutique.arte.tv/hc/fr/articles/18215643981596-Utilisation-du-lecteur-hors-ligne-sous-Linux) describe its separate offline VOD player; they do not establish support for ARTE live.
+
 ## Implications for tv-formic
 
 - Four of the six candidates produced identifiable pictures in this short test: ORF 1 and 2 through Firefox, France 24 and 3sat through MPV. ARTE and ZDF need further investigation or another authorized source; a 403 alone must not be labelled definitively as geoblocking.
