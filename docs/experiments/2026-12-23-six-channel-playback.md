@@ -21,6 +21,10 @@ The attached monitor has no verified speakers. Audio tracks were detected by MPV
 
 ARTE, ZDF and 3sat URLs were discovered through public directories such as [IPTV-org](https://github.com/iptv-org/iptv/blob/master/streams/fr.m3u) and [Free-TV](https://github.com/Free-TV/IPTV/blob/master/lists/germany.md). A URL hosted on a broadcaster-named delivery domain and a successful response do not by themselves establish a supported public integration or future rights. The France 24 domain URL was likewise discovered in a public listing, not supplied by an official integration API. Confirm provider terms before using any direct endpoint in the application. No geographical or access restriction was bypassed.
 
+## Follow-up: ARTE Deutsch
+
+The German-language [official ARTE live page](https://www.arte.tv/de/live/) showed “Live-TV nicht verfügbar” on the Futro. The tested [German HLS URL](https://artesimulcast.akamaized.net/hls/live/2030993/artelive_de/index.m3u8) returned HTTP 403 to MPV. The page did not state a reason, so neither result establishes why playback failed or whether it will fail for other programmes or at other times.
+
 ## Follow-up: Windows comparison
 
 The user initially reported that ARTE appeared to work in Microsoft Edge on a Windows 11 notebook on the same Wi-Fi, but subsequently clarified that the notebook was playing an on-demand movie rather than the live stream. The user then tested the live stream on the notebook and reported the same unavailable message. The two devices therefore produced the same visible result on the live page; the reason is not established. A new, separate Firefox profile on the Futro also showed “Direct non disponible” at `https://www.arte.tv/fr/direct/`, after declining optional cookies. A locally extracted Chrome could not start because its sandbox helper was not installed with the required privileges; no comparison result can be inferred from that failure. Further investigation should respect provider restrictions and consider programme-dependent availability. The tested HLS URL returned HTTP 403 over IPv4; that observation is not proof of the reason or of the path used by the browser.
