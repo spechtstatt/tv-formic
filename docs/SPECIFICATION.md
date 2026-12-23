@@ -69,6 +69,7 @@ Phases may overlap: ORF is a priority rather than an integration deferred until 
 | ORF keyboard play, full screen and subtitle control | Manually confirmed |
 | ORF automatic playback, channel switching and unattended recovery | Not yet reliable or tested |
 | Other candidate channels and source alternatives | Not yet validated by this project |
+| MPV VA-API decode of an unprotected H.264 test file | Confirmed with a temporarily extracted Intel driver; not installed system-wide |
 | Firefox hardware decoding, HDMI audio and real TV control | Not yet confirmed |
 | Permanent graphical startup and agent service management | Not yet implemented |
 
