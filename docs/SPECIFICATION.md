@@ -71,6 +71,6 @@ Phases may overlap: ORF is a priority rather than an integration deferred until 
 | Other candidate channels and source alternatives | Not yet validated by this project |
 | MPV VA-API decode of an unprotected H.264 test file | Confirmed with a temporarily extracted Intel driver; not installed system-wide |
 | Firefox hardware decoding, HDMI audio and real TV control | Not yet confirmed |
-| Permanent graphical startup and agent service management | Not yet implemented |
+| Graphical test session after reboot | Initial test successful on the current machine; portable setup and agent service management remain open |
 
 Open design choices include native versus web UI, the smallest workable playback-engine interface, actual provider-supported access, safe browser automation and persistent authentication, player transition behaviour, availability freshness, and real television input and power controls. Source code is Apache-2.0; external software and services retain their own licenses and terms.
