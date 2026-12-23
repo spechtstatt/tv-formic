@@ -14,6 +14,12 @@ Before the milestone PR is merged, move deferred or unfinished issues to another
 
 Use a dedicated branch and worktree when practical, keeping the primary checkout on the default branch. Preserve unrelated work. Review the diff, run checks appropriate to the change, commit only related changes, and report failures and limitations in the PR. Do not merge into the default branch without explicit authorization. Stable CI checks should be made required when suitable checks exist.
 
+## Branch cleanup after merging
+
+Keep GitHub's repository-wide automatic head-branch deletion disabled, so it cannot bypass milestone cleanup. After a non-milestone PR is merged, delete its remote source branch manually once its work is preserved and the branch is no longer needed, including when the PR targets a milestone branch. Check that the branch has not advanced beyond the merged work before deleting it. Keep branches that contain work still in use or under review.
+
+Branches named `milestones/<version>` follow the milestone cleanup procedure above: the workflow deletes the remote branch only after issue cleanup succeeds and the branch has not advanced. Do not manually delete one before that cleanup; if cleanup fails or automation is unavailable, follow the recovery procedure above. Remote branch deletion does not remove local branches or worktrees; clean those up separately when they are no longer needed, preserving unmerged work.
+
 ## Releases
 
 The manual release workflow is a disabled scaffold: packaging and publication have not been implemented. Before enabling publication, implement and verify project-specific tests and builds; configure and verify a protected environment with an explicit approval gate that permits the maintainer to approve their own release; and ensure the publishing identity can create protected release tags with suitably scoped access. Verify the default branch and exact tested commit, `VERSION` and matching changelog section, and absence of the tag and release both before and after approval. Publish complete artifacts through a draft release, never reuse or force-update a tag, and document recovery from partial failures. Starting setup does not publish a release.
