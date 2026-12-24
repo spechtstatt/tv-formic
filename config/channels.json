@@ -1,0 +1,41 @@
+{
+  "language": "fr",
+  "channels": [
+    {
+      "id": "orf1",
+      "name": "ORF 1",
+      "icon": null,
+      "source": {
+        "engine": "browser",
+        "url": "https://on.orf.at/live?channel=orf1"
+      }
+    },
+    {
+      "id": "orf2",
+      "name": "ORF 2",
+      "icon": null,
+      "source": {
+        "engine": "browser",
+        "url": "https://on.orf.at/live?channel=orf2"
+      }
+    },
+    {
+      "id": "france24",
+      "name": "France 24 Français",
+      "icon": null,
+      "source": {
+        "engine": "mpv",
+        "url": "https://live.france24.com/hls/live/2037179/F24_FR_HI_HLS/master_5000.m3u8"
+      }
+    },
+    {
+      "id": "3sat",
+      "name": "3sat",
+      "icon": null,
+      "source": {
+        "engine": "mpv",
+        "url": "https://zdf-hls-18.akamaized.net/hls/live/2016501/dach/high/master.m3u8"
+      }
+    }
+  ]
+}

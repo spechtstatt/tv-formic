@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>TV Formic</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="app" aria-live="polite">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">T</span><span>TV Formic</span></div>
+      <div class="top-meta"><span id="connection">…</span><span class="language" id="language"></span></div>
+    </header>
+    <section class="content" id="content">
+      <div class="heading"><div><p class="eyebrow" id="eyebrow"></p><h1 id="title"></h1></div><div class="counter" id="counter"></div></div>
+      <div class="channel-list" id="channel-list" role="listbox" aria-label="Channels"></div>
+      <div class="notice" id="notice" role="status" hidden></div>
+      <footer class="help" id="help"></footer>
+    </section>
+    <section class="player" id="player" hidden>
+      <div class="player-mark" aria-hidden="true">▶</div>
+      <p class="player-label" id="player-label"></p>
+      <h1 id="player-name"></h1>
+      <p class="simulated" id="simulated"></p>
+      <div class="player-footer" id="player-help"></div>
+    </section>
+  </main>
+</body>
+</html>
