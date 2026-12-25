@@ -152,14 +152,18 @@ class FirefoxSession:
             self._request('POST', '/window', {'handle': self.stream_handle})
             result = self._request('POST', '/execute/sync', {
                 'script': """
-                    return Array.from(document.querySelectorAll('video')).map(v => ({
-                      readyState: v.readyState, paused: v.paused, ended: v.ended,
-                      error: Boolean(v.error), currentTime: Number(v.currentTime) || 0
-                    }));
+                    return {
+                      videos: Array.from(document.querySelectorAll('video')).map(v => ({
+                        readyState: v.readyState, paused: v.paused, ended: v.ended,
+                        error: Boolean(v.error), currentTime: Number(v.currentTime) || 0
+                      })),
+                      autoplayPrompt: /automatische wiedergabe|autoplay of videos is disabled|lecture automatique/i
+                        .test(document.body ? document.body.innerText : '')
+                    };
                 """,
                 'args': []
             })
-            return result if isinstance(result, list) else []
+            return result if isinstance(result, (dict, list)) else []
 
     def focus_dashboard(self):
         if self.dashboard_handle:
@@ -383,10 +387,16 @@ class FirefoxPlayer:
         if self._status.state not in ('loading', 'playing', 'manual') or self._session is None:
             return self._status
         try:
-            videos = self._session.inspect_video()
+            observation = self._session.inspect_video()
         except BrowserControlError:
             self._status = PlaybackStatus('unavailable', 'browser_unresponsive')
             return self._status
+        if isinstance(observation, dict):
+            videos = observation.get('videos', [])
+            autoplay_prompt = bool(observation.get('autoplayPrompt'))
+        else:  # Keep compatibility with lightweight player adapters and tests.
+            videos = observation
+            autoplay_prompt = False
         elapsed = self._clock() - self._started_at
         if not videos:
             if elapsed >= self._startup_timeout:
@@ -396,6 +406,9 @@ class FirefoxPlayer:
             return self._status
         if any(video.get('error') for video in videos):
             self._status = PlaybackStatus('unavailable', 'browser_media_error')
+            return self._status
+        if autoplay_prompt:
+            self._status = PlaybackStatus('manual', 'play_action_required')
             return self._status
         advancing = [float(video.get('currentTime') or 0) for video in videos
                      if not video.get('paused') and int(video.get('readyState') or 0) >= 2]

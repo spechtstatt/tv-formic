@@ -51,6 +51,10 @@ class BrowserPlayerTests(unittest.TestCase):
         self.player.play(source)
         self.assertEqual(self.session.urls, [source['url']])
         self.assertEqual(self.player.status(), PlaybackStatus('loading'))
+        self.session.videos = {'videos': [{'readyState': 0, 'paused': True,
+                                           'error': False, 'currentTime': 0}],
+                               'autoplayPrompt': True}
+        self.assertEqual(self.player.status(), PlaybackStatus('manual', 'play_action_required'))
         self.session.videos = [{'readyState': 3, 'paused': False, 'error': False,
                                 'currentTime': 2.0}]
         self.assertEqual(self.player.status(), PlaybackStatus('playing'))
