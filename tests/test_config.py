@@ -41,6 +41,16 @@ class ConfigTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_config(self.write_config({"channels": [channel]}))
 
+    def test_channel_thumbnail_and_symbol_use_same_safe_local_paths(self):
+        channel = {"id": "one", "name": "One", "source": {"engine": "simulated"},
+                   "thumbnail": "icons/one.jpg", "symbol": "icons/one-logo.png"}
+        loaded = load_config(self.write_config({"channels": [channel]})).channels[0]
+        self.assertEqual((loaded.thumbnail, loaded.symbol), ("icons/one.jpg", "icons/one-logo.png"))
+        for field in ("thumbnail", "symbol"):
+            invalid = dict(channel, **{field: "icons/../secret.png"})
+            with self.assertRaises(ValueError):
+                load_config(self.write_config({"channels": [invalid]}))
+
     def test_rejects_duplicate_ids_and_credentialed_urls(self):
         ch = {"id": "same", "name": "One", "icon": None,
               "source": {"engine": "mpv", "url": "https://example.test/live"}}

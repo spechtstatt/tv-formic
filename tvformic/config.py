@@ -15,6 +15,8 @@ class Channel:
     name: str
     icon: str | None
     source: dict[str, str]
+    thumbnail: str | None = None
+    symbol: str | None = None
 
 
 @dataclass(frozen=True)
@@ -37,10 +39,13 @@ def _parse_channel(value: Any, index: int) -> Channel:
         raise ValueError(f"{prefix} must be an object")
     channel_id = _nonempty_string(value.get("id"), f"{prefix}.id")
     name = _nonempty_string(value.get("name"), f"{prefix}.name")
-    icon = value.get("icon")
-    if icon is not None and (not isinstance(icon, str) or not re.fullmatch(
-            r"icons/[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.(?:png|jpe?g|webp)", icon, re.IGNORECASE)):
-        raise ValueError(f"{prefix}.icon must be null or a local icons/ PNG, JPEG or WebP path")
+    images = {}
+    for field in ("icon", "thumbnail", "symbol"):
+        path = value.get(field)
+        if path is not None and (not isinstance(path, str) or not re.fullmatch(
+                r"icons/[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.(?:png|jpe?g|webp)", path, re.IGNORECASE)):
+            raise ValueError(f"{prefix}.{field} must be null or a local icons/ PNG, JPEG or WebP path")
+        images[field] = path
 
     source = value.get("source")
     if not isinstance(source, dict) or not {"engine"} <= set(source) or not set(source) <= {"engine", "url", "simulate"}:
@@ -64,7 +69,8 @@ def _parse_channel(value: Any, index: int) -> Channel:
         if engine != "simulated":
             raise ValueError(f"{prefix}.source.simulate is only valid for simulated engine")
         parsed_source["simulate"] = simulate
-    return Channel(channel_id, name, icon, parsed_source)
+    return Channel(channel_id, name, images['icon'], parsed_source,
+                   images['thumbnail'], images['symbol'])
 
 
 def load_config(path: str | Path) -> AppConfig:
