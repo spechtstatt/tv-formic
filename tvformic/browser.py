@@ -294,7 +294,11 @@ class X11RemoteKeys:
 
     def start(self, callback):
         if self._thread and self._thread.is_alive():
-            return
+            if not self._stop.is_set():
+                return
+            self._thread.join(timeout=2)
+            if self._thread.is_alive():
+                raise BrowserControlError('previous remote-key capture did not stop')
         if not self.display_name:
             raise BrowserControlError('X11 display is required for local remote keys')
         self._stop.clear()
@@ -313,6 +317,9 @@ class X11RemoteKeys:
         self._stop.set()
         if self._thread and threading.current_thread() is not self._thread:
             self._thread.join(timeout=2)
+
+    def request_stop(self):
+        self._stop.set()
 
     def _run(self):
         x11 = ctypes.CDLL('libX11.so.6')
@@ -409,9 +416,18 @@ class FirefoxPlayer:
         self._auto_start_attempted = False
         self._fullscreen_requested_at = None
         self._presented = False
+        self._can_present = lambda: True
 
     def set_action_handler(self, handler):
         self._handler = handler
+
+    def cancel_input(self):
+        request = getattr(self._keys, 'request_stop', None)
+        if request:
+            request()
+
+    def set_cancellation_check(self, checker):
+        self._can_present = checker
 
     def play(self, source):
         url = source.get('url')
@@ -421,6 +437,14 @@ class FirefoxPlayer:
         self.stop()
         self._source = dict(source)
         try:
+            self._token += 1
+            token = self._token
+            self._status = PlaybackStatus('loading')
+            def forward(action):
+                if (token == self._token and self._handler is not None and
+                        self._status.state in ('loading', 'playing', 'manual')):
+                    self._handler(action)
+            self._keys.start(forward)
             if self._session is None:
                 self._session = self._session_factory()
                 self._session.connect()
@@ -431,13 +455,6 @@ class FirefoxPlayer:
             self._auto_start_attempted = False
             self._fullscreen_requested_at = None
             self._presented = False
-            self._token += 1
-            token = self._token
-            def forward(action):
-                if (token == self._token and self._handler is not None and
-                        self._status.state in ('loading', 'playing', 'manual')):
-                    self._handler(action)
-            self._keys.start(forward)
             self._status = PlaybackStatus('loading')
         except (BrowserControlError, OSError) as exc:
             _LOG.warning('Official browser playback could not start: %s', exc)
@@ -507,6 +524,8 @@ class FirefoxPlayer:
             if self._clock() - self._last_progress_at < self._progress_timeout:
                 if fullscreen or not self._is_orf_source():
                     if not self._presented:
+                        if not self._can_present():
+                            return PlaybackStatus('stopped')
                         try:
                             self._session.present_stream()
                             self._presented = True

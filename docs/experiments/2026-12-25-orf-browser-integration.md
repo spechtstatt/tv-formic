@@ -26,3 +26,11 @@ While that tab is active, an X11 key grab translates Home, Escape, M and Page Up
 ## Limits
 
 This experiment does not verify audio output, hardware decode, long-duration recovery, boot-time application startup, current service terms, or geographic availability. The checks were short observations on one device and one Firefox profile; ORF can change its focus order or player controls. Firefox and ORF continue to control Widevine, advertisements, autoplay, authentication and geographic restrictions. Marionette must be enabled when Firefox starts; it cannot be enabled by passing the flag to an already-running browser.
+
+## Input responsiveness follow-up
+
+Player startup, status checks and teardown now run in a serialized worker so the controller can accept input while provider operations are pending. The dashboard refreshes its state more frequently while playback is active, and browser remote-key capture starts before the provider page is opened. Stale state from a cancelled operation is ignored; the browser adapter checks cancellation before presenting a prepared player window.
+
+On the Futro, the local Enter request returned the loading state in about 6 ms. Escape during browser startup returned the menu state in about 2 ms, and the menu state persisted for a five-second observation. In a separate run, ORF playback began after about 20 seconds and Escape brought the dashboard window forward in about 200 ms. These are short local measurements; provider stalls, audio output, and long-duration behavior were not verified. Firefox may still take time to close a provider window if its automation interface is blocked.
+
+A France 24 direct-stream check also returned the loading state in about 2 ms, reached MPV playback, and returned the controller to the menu about 2 ms after an Escape key event. The focused window subsequently reported the dashboard and no MPV process remained.

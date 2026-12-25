@@ -166,6 +166,8 @@
     } catch (_) {
       disconnected();
       if (!state) els.title.textContent = defaults.loading;
+    } finally {
+      setTimeout(refresh, state?.view === 'playing' ? 250 : 1000);
     }
   }
 
@@ -201,5 +203,4 @@
     send(action);
   });
   refresh();
-  setInterval(refresh, 2000);
 })();
