@@ -9,7 +9,7 @@
         "engine": "browser",
         "url": "https://on.orf.at/live?channel=orf1"
       },
-      "thumbnail": null,
+      "thumbnail": "icons/orf1.png",
       "symbol": null
     },
     {
