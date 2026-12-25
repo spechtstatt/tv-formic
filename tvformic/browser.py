@@ -32,7 +32,7 @@ class BrowserControlError(RuntimeError):
 class FirefoxSession:
     """Small WebDriver client for a Firefox started by the television session."""
 
-    def __init__(self, *, dashboard_url, marionette_port=2828, timeout=5.0,
+    def __init__(self, *, dashboard_url, marionette_port=2828, timeout=15.0,
                  executable=None, popen=subprocess.Popen, opener=urlopen):
         self.dashboard_url = dashboard_url
         self.marionette_port = int(marionette_port)
@@ -139,12 +139,21 @@ class FirefoxSession:
         with self._lock:
             if self.stream_handle:
                 self.close_stream()
-            result = self._request('POST', '/window/new', {'type': 'tab'})
+            self.staging = os.environ.get('TVFORMIC_STAGE_ORF') == '1'
+            result = self._request('POST', '/window/new', {'type': 'window' if self.staging else 'tab'})
             self.stream_handle = result.get('handle') if isinstance(result, dict) else None
             if not self.stream_handle:
                 raise BrowserControlError('Firefox could not open a provider tab')
             self._request('POST', '/window', {'handle': self.stream_handle})
+            if self.staging:
+                self._request('POST', '/window/rect', {'x': 1280, 'y': 0, 'width': 1280, 'height': 800})
             self._request('POST', '/url', {'url': url})
+
+    def present_stream(self):
+        if self.staging:
+            with self._lock:
+                self._request('POST', '/window', {'handle': self.stream_handle})
+                self._request('POST', '/window/rect', {'x': 0, 'y': 0, 'width': 1280, 'height': 800})
 
     def inspect_video(self):
         if not self.stream_handle:
@@ -390,6 +399,7 @@ class FirefoxPlayer:
         self._token = 0
         self._auto_start_attempted = False
         self._fullscreen_requested_at = None
+        self._presented = False
 
     def set_action_handler(self, handler):
         self._handler = handler
@@ -411,6 +421,7 @@ class FirefoxPlayer:
             self._last_progress_at = self._started_at
             self._auto_start_attempted = False
             self._fullscreen_requested_at = None
+            self._presented = False
             self._token += 1
             token = self._token
             def forward(action):
@@ -486,6 +497,13 @@ class FirefoxPlayer:
                 self._last_progress_at = self._clock()
             if self._clock() - self._last_progress_at < self._progress_timeout:
                 if fullscreen or not self._is_orf_source():
+                    if not self._presented:
+                        try:
+                            self._session.present_stream()
+                            self._presented = True
+                        except (BrowserControlError, OSError):
+                            self._status = PlaybackStatus('unavailable', 'presentation_failed')
+                            return self._status
                     self._status = PlaybackStatus('playing')
                 elif (self._fullscreen_requested_at is not None and
                       self._clock() - self._fullscreen_requested_at >= self._fullscreen_timeout):

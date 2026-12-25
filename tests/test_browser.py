@@ -21,6 +21,7 @@ class FakeFirefoxSession:
     def inspect_video(self): return self.videos
     def focus_player(self, max_tabs): return self.focus_result
     def send_key(self, key): self.keys_sent.append(key)
+    def present_stream(self): pass
     def close_stream(self):
         self.closed_tabs += 1
         self.dashboard_focused += 1
