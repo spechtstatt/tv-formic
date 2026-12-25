@@ -115,7 +115,7 @@ class BrowserPlayerTests(unittest.TestCase):
         self.assertEqual(router.status(), PlaybackStatus('playing'))
         self.assertEqual(router._active_player, mpv)
 
-    def test_browser_failure_waits_for_explicit_retry_to_avoid_replaying_ads(self):
+    def test_browser_failure_returns_to_dashboard_without_retrying_or_replaying_ads(self):
         class FailingBrowser:
             def __init__(self): self.retries = 0
             def play(self, _source): pass
@@ -130,13 +130,14 @@ class BrowserPlayerTests(unittest.TestCase):
             'source': {'engine': 'browser', 'url': 'https://on.orf.at/live?channel=orf1'}
         })()]
         controller = Controller(type('Config', (), {'language': 'fr', 'channels': channels})(),
-                                browser, mode='direct', clock=lambda: now[0])
+                                browser, mode='direct', clock=lambda: now[0],
+                                failure_notice_seconds=4)
         controller.action('confirm')
         now[0] = 60
-        self.assertEqual(controller.snapshot()['playback_state'], 'unavailable')
+        state = controller.snapshot()
+        self.assertEqual(state['view'], 'menu')
+        self.assertEqual(state['channels'][0]['status'], 'unavailable')
         self.assertEqual(browser.retries, 0)
-        controller.action('confirm')
-        self.assertEqual(browser.retries, 1)
 
 
 if __name__ == '__main__':

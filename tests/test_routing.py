@@ -32,7 +32,7 @@ class DirectPlayerRouterTests(unittest.TestCase):
         self.assertEqual(router.status().state, 'unsupported')
         self.assertEqual(len(mpv.started), 1)
 
-    def test_controller_reports_unsupported_without_claiming_source_failure(self):
+    def test_controller_treats_unsupported_source_as_temporary_unavailability(self):
         router = DirectPlayerRouter(FakeMpv())
         config = SimpleNamespace(language='fr', channels=[SimpleNamespace(
             id='orf1', name='ORF 1', icon=None,
@@ -40,8 +40,8 @@ class DirectPlayerRouterTests(unittest.TestCase):
         controller = Controller(config, router, mode='direct')
         state = controller.action('confirm')
         self.assertEqual(state['mode'], 'direct')
-        self.assertEqual(state['playback_state'], 'unsupported')
-        self.assertEqual(state['channels'][0]['status'], 'unknown')
+        self.assertEqual(state['playback_state'], 'unavailable')
+        self.assertEqual(state['channels'][0]['status'], 'unavailable')
         self.assertEqual(controller.action('home')['view'], 'menu')
 
     def test_mpv_keyboard_action_reaches_shared_controller(self):
@@ -57,7 +57,7 @@ class DirectPlayerRouterTests(unittest.TestCase):
         mpv.handler('home')
         state = controller.snapshot()
         self.assertEqual(state['view'], 'menu')
-        self.assertEqual(state['channels'][0]['status'], 'unknown')
+        self.assertEqual(state['channels'][0]['status'], 'available')
         self.assertEqual(mpv.stops, 1)
 
     def test_routes_retry_and_action_handler(self):

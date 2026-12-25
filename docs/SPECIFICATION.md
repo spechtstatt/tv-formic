@@ -29,9 +29,9 @@ A channel has a stable application-owned identifier, display name, optional numb
 
 Each source is independently identified and has a provider, access method, playback engine and priority where relevant. Source fallback must use only configured, authorized sources for the same intended channel and edition. Prefer genuinely independent providers or delivery paths when available; several URLs sharing one provider may fail together. Avoid infinite oscillation, repeated adverts or repeated sign-in prompts. Source, authentication and DRM requirements may change.
 
-Report observed availability separately from inferred causes. Use at least **unknown**, **checking**, **available** and **unavailable** states, with a timestamp and bounded freshness. An untested, stale or indeterminate source is not proof of failure; a channel is unavailable only when the configured sources have been checked sufficiently to support that conclusion. A limited 60-second test does not establish long-term reliability. Keep the last known status and explain stale/unknown results to the administrator.
+The normal channel dashboard shall presume configured channels are available and show no routine availability label. It shall not periodically probe every channel. A real playback failure after bounded recovery, including a provider page that requires a user gesture, marks that channel **unavailable** for one hour. Persist that cooldown across application restarts, clear it earlier after successful playback, and restore the normal presumed-available appearance when it expires. Keep diagnostic detail separate from this simple user-facing status.
 
-The local channel dashboard shall indicate a confirmed unavailable channel using a dimmed logo or thumbnail and the localized text **« Indisponible »**, with text/icon meaning as well as color. An unknown or stale state must remain visually distinguishable. The exact action on selecting an unavailable channel should support an explicit retry or another recoverable path without surprising the user. An administrator sees source-level diagnostics, not just the simplified user-facing state.
+The local channel dashboard shall indicate an unavailable channel using a dimmed logo or thumbnail and the localized text **« Indisponible »**, with text/icon meaning as well as color. A playback failure shall show a brief localized message and return automatically to the dashboard. Selecting a dimmed channel explicitly may retry playback. Normal channel selection shall start playback without a separate confirmation step. An administrator sees source-level diagnostics, not just the simplified user-facing state.
 
 ## Playback and recovery
 
@@ -67,13 +67,13 @@ Phases may overlap: ORF is a priority rather than an integration deferred until 
 | Minimal Xorg/Openbox and Firefox | Initial test successful |
 | ORF 1 official live stream with Widevine | Initial manual playback successful; advertisement observed |
 | ORF keyboard play, full screen and subtitle control | Manually confirmed |
-| ORF automatic playback, channel switching and unattended recovery | Not yet reliable or tested |
-| Dashboard channel status, stale expiry, bounded retries and Home action | Implemented with automated player-state tests; real-provider recovery remains unverified |
+| ORF automatic playback, channel switching and unattended recovery | Keyboard-driven start/fullscreen automation tracked in issue #20; not implemented yet |
+| Dashboard unavailable state, one-hour cooldown, bounded retries and automatic Home return | Implemented with automated state and persistence tests; real-provider failure recovery remains to be checked |
 | Last selected channel after app restart | Menu selection is restored; playback does not start automatically |
-| ORF dashboard-to-Firefox adapter | Implemented behind the playback interface; live Futro integration check is pending |
+| ORF dashboard-to-Firefox adapter | Implemented behind the playback interface; Futro confirmed failure return and dashboard status; automatic start remains pending |
 | Other candidate channels and source alternatives | Not yet validated by this project |
 | MPV VA-API decode of an unprotected H.264 test file | Confirmed with a temporarily extracted Intel driver; not installed system-wide |
 | Firefox hardware decoding, HDMI audio and real TV control | Not yet confirmed |
 | Graphical test session after reboot | Initial test successful on the current machine; portable setup and agent service management remain open |
 
-Open design choices include native versus web UI, the smallest workable playback-engine interface, actual provider-supported access, safe browser automation and persistent authentication, player transition behaviour, availability freshness, and real television input and power controls. Source code is Apache-2.0; external software and services retain their own licenses and terms.
+Open design choices include native versus web UI, the smallest workable playback-engine interface, actual provider-supported access, safe browser automation and persistent authentication, player transition behaviour, and real television input and power controls. Source code is Apache-2.0; external software and services retain their own licenses and terms.
