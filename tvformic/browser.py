@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from .playback import PlaybackStatus
+from .virtual_display import VirtualDisplay
 
 _LOG = logging.getLogger(__name__)
 
@@ -45,6 +46,8 @@ class FirefoxSession:
         self.session_id = None
         self.dashboard_handle = None
         self.stream_handle = None
+        self._virtual_display = VirtualDisplay()
+        self._stage_geometry = None
         self._lock = threading.RLock()
 
     def _request(self, method, path, body=None):
@@ -141,21 +144,24 @@ class FirefoxSession:
         with self._lock:
             if self.stream_handle:
                 self.close_stream()
-            self.staging = os.environ.get('TVFORMIC_STAGE_ORF') == '1'
+            self.focus_dashboard()
+            dashboard = self._request('GET', '/window/rect')
+            self._stage_geometry = self._virtual_display.prepare(dashboard)
+            self.staging = self._stage_geometry is not None
             result = self._request('POST', '/window/new', {'type': 'window' if self.staging else 'tab'})
             self.stream_handle = result.get('handle') if isinstance(result, dict) else None
             if not self.stream_handle:
                 raise BrowserControlError('Firefox could not open a provider tab')
             self._request('POST', '/window', {'handle': self.stream_handle})
             if self.staging:
-                self._request('POST', '/window/rect', {'x': 1280, 'y': 0, 'width': 1280, 'height': 800})
+                self._request('POST', '/window/rect', self._stage_geometry[0])
             self._request('POST', '/url', {'url': url})
 
     def present_stream(self):
         if self.staging:
             with self._lock:
                 self._request('POST', '/window', {'handle': self.stream_handle})
-                self._request('POST', '/window/rect', {'x': 0, 'y': 0, 'width': 1280, 'height': 800})
+                self._request('POST', '/window/rect', self._stage_geometry[1])
 
     def inspect_video(self):
         if not self.stream_handle:
@@ -242,6 +248,7 @@ class FirefoxSession:
     def close(self):
         """Stop only geckodriver; do not quit the user's Firefox session."""
         self.close_stream()
+        self._virtual_display.close()
         process, self._process = self._process, None
         self.session_id = None
         self.dashboard_handle = None
