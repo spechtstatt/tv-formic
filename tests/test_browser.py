@@ -13,10 +13,14 @@ class FakeFirefoxSession:
         self.closed_tabs = 0
         self.closed = False
         self.dashboard_focused = 0
+        self.focus_result = True
+        self.keys_sent = []
 
     def connect(self): pass
     def open_stream(self, url): self.urls.append(url)
     def inspect_video(self): return self.videos
+    def focus_player(self, max_tabs): return self.focus_result
+    def send_key(self, key): self.keys_sent.append(key)
     def close_stream(self):
         self.closed_tabs += 1
         self.dashboard_focused += 1
@@ -46,7 +50,7 @@ class BrowserPlayerTests(unittest.TestCase):
                                     clock=lambda: self.now[0],
                                     startup_timeout=10, progress_timeout=4)
 
-    def test_browser_player_reports_observed_playing_manual_and_error_states(self):
+    def test_orf_autoplay_prompt_sends_space_and_fullscreen_keys_then_verifies_video(self):
         source = {'engine': 'browser', 'url': 'https://on.orf.at/live?channel=orf1'}
         self.player.play(source)
         self.assertEqual(self.session.urls, [source['url']])
@@ -54,17 +58,31 @@ class BrowserPlayerTests(unittest.TestCase):
         self.session.videos = {'videos': [{'readyState': 0, 'paused': True,
                                            'error': False, 'currentTime': 0}],
                                'autoplayPrompt': True}
-        self.assertEqual(self.player.status(), PlaybackStatus('manual', 'play_action_required'))
+        self.assertEqual(self.player.status(), PlaybackStatus('loading'))
+        self.assertEqual(self.session.keys_sent, ['f', 'Space'])
         self.session.videos = [{'readyState': 3, 'paused': False, 'error': False,
                                 'currentTime': 2.0}]
+        self.assertEqual(self.player.status(), PlaybackStatus('loading'))
+        self.session.videos = {'videos': [{'readyState': 3, 'paused': False, 'error': False,
+                                           'currentTime': 3.0}], 'fullscreen': True}
         self.assertEqual(self.player.status(), PlaybackStatus('playing'))
-        self.session.videos[0]['currentTime'] = 3.0
+        self.session.videos['videos'][0]['currentTime'] = 4.0
         self.assertEqual(self.player.status(), PlaybackStatus('playing'))
         self.session.videos = [{'readyState': 4, 'paused': True, 'error': False,
                                 'currentTime': 3.0}]
         self.assertEqual(self.player.status(), PlaybackStatus('manual', 'play_action_required'))
         self.session.videos[0]['error'] = True
         self.assertEqual(self.player.status(), PlaybackStatus('unavailable', 'browser_media_error'))
+
+    def test_orf_unfocused_player_fails_without_sending_play_keys(self):
+        self.player.play({'engine': 'browser', 'url': 'https://on.orf.at/live?channel=orf2'})
+        self.session.videos = {'videos': [{'readyState': 1, 'paused': True,
+                                           'error': False, 'currentTime': 0}],
+                               'autoplayPrompt': True}
+        self.session.focus_result = False
+        self.assertEqual(self.player.status(),
+                         PlaybackStatus('unavailable', 'player_focus_failed'))
+        self.assertEqual(self.session.keys_sent, [])
 
     def test_home_key_handler_is_removed_with_owned_provider_tab(self):
         seen = []
