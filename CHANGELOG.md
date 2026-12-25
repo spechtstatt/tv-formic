@@ -5,6 +5,7 @@
 ## v0.1.1
 
 - Added optional local dashboard thumbnails and smaller channel symbols, retaining compatibility with existing channel icons.
+- Added the supplied ORF 2, 3sat and France 24 artwork and show channel artwork while playback loads.
 
 - Added an opt-in MPV playback mode for configured direct streams; the offline simulator remains the default.
 - Added a simple dashboard failure state: channels are presumed available, confirmed playback failures dim the channel for one hour, and the cooldown survives application restarts. No routine channel probing is run.
