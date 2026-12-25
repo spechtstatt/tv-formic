@@ -136,8 +136,8 @@ h1 {
   position:relative;
   transition:border-color .15s,background .15s,transform .15s
 }
-.channel.unavailable:not(.selected) {
-  opacity:.65
+.channel.unavailable {
+  opacity:.72
 }
 .channel.unavailable .channel-icon {
   opacity:.45;
@@ -179,9 +179,6 @@ h1 {
   font-size:14px;
   color:var(--muted);
   margin-top:9px
-}
-.channel-status.available {
-  color:var(--accent)
 }
 .channel-status.unavailable {
   color:var(--amber)
@@ -232,6 +229,27 @@ h1 {
   font-size:36px;
   box-shadow:0 0 70px #65e0ba33;
   margin-bottom:24px
+}
+.player.loading .player-mark {
+  padding:0;
+  color:transparent;
+  background:transparent;
+  border:6px solid #ffffff30;
+  border-top-color:var(--accent);
+  box-shadow:none;
+  animation:player-spin .9s linear infinite
+}
+.player.unavailable .player-mark {
+  padding:0;
+  color:#201607;
+  background:var(--amber);
+  box-shadow:none
+}
+@keyframes player-spin {
+  to { transform:rotate(360deg) }
+}
+@media(prefers-reduced-motion:reduce) {
+  .player.loading .player-mark { animation:none }
 }
 .player-label {
   margin:0 0 12px;

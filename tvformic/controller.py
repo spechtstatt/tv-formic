@@ -18,8 +18,9 @@ _VISIBLE_ERRORS = _RETRYABLE_UNKNOWN | {
 
 class Controller:
     def __init__(self, config, player: Player, mode: str = "simulation", *,
-                 state_store=None, clock=time.monotonic, status_ttl=300.0,
-                 retry_limit=2, retry_base=1.0, manual_retry_interval=1.0):
+                 state_store=None, clock=time.monotonic, wall_clock=time.time,
+                 status_ttl=3600.0, failure_notice_seconds=4.0,
+                 retry_limit=2, retry_base=1.0):
         if not config.channels:
             raise ValueError('At least one channel is required')
         self.config = config
@@ -28,21 +29,58 @@ class Controller:
         self._playback = PlaybackStatus("stopped")
         self.state_store = state_store
         self._clock = clock
+        self._wall_clock = wall_clock
         self._status_ttl = status_ttl
+        self._failure_notice_seconds = failure_notice_seconds
         self._retry_limit = retry_limit
         self._retry_base = retry_base
-        self._manual_retry_interval = manual_retry_interval
-        self._last_retry_at = float("-inf")
         self._automatic_retries = 0
         self._retry_due = None
         self.selected_index = self._restored_index()
         self.playing_index: int | None = None
         self.view = 'menu'
-        self._states = ['unknown'] * len(config.channels)
-        self._status_times: list[float | None] = [None] * len(config.channels)
+        self._states = ['available'] * len(config.channels)
         self._status_checked_at: list[float | None] = [None] * len(config.channels)
-        self._stale = [False] * len(config.channels)
+        self._failure_return_due = None
+        self._failure_recorded = False
+        self._restore_unavailable_states()
         self._lock = RLock()
+
+    def _restore_unavailable_states(self):
+        if self.state_store is None:
+            return
+        try:
+            failures = self.state_store.load_unavailable_since()
+        except (AttributeError, OSError):
+            return
+        now_wall = self._wall_clock()
+        kept = {}
+        for index, channel in enumerate(self.config.channels):
+            failed_at = failures.get(channel.id)
+            if failed_at is None:
+                continue
+            age = max(0.0, now_wall - failed_at)
+            if age < self._status_ttl:
+                self._states[index] = 'unavailable'
+                self._status_checked_at[index] = failed_at
+                kept[channel.id] = failed_at
+        if kept != failures:
+            self._save_unavailable_states(kept)
+
+    def _save_unavailable_states(self, values=None):
+        if self.state_store is None:
+            return
+        if values is None:
+            values = {
+                channel.id: self._status_checked_at[index]
+                for index, channel in enumerate(self.config.channels)
+                if self._states[index] == 'unavailable' and
+                self._status_checked_at[index] is not None
+            }
+        try:
+            self.state_store.save_unavailable_since(values)
+        except (AttributeError, OSError):
+            _LOG.warning('Could not save temporary channel failures', exc_info=True)
 
     def _restored_index(self):
         if self.state_store is not None:
@@ -59,25 +97,42 @@ class Controller:
             except OSError:
                 _LOG.warning('Could not save last selected channel', exc_info=True)
 
-    def _set_channel_state(self, index, state, *, observed=False):
+    def _set_channel_state(self, index, state, *, observed=False, new_failure=False):
+        previous = self._states[index]
+        persist = False
+        if state == 'unavailable':
+            if observed and (new_failure or previous != 'unavailable' or
+                             self._status_checked_at[index] is None):
+                self._status_checked_at[index] = self._wall_clock()
+                persist = True
+        elif state == 'available':
+            if previous == 'unavailable':
+                self._status_checked_at[index] = None
+                persist = True
+            elif observed:
+                self._status_checked_at[index] = self._wall_clock()
+        elif observed:
+            self._status_checked_at[index] = self._wall_clock()
         self._states[index] = state
-        self._status_times[index] = self._clock() if observed else None
-        self._status_checked_at[index] = time.time() if observed else None
-        self._stale[index] = False
+        if persist:
+            self._save_unavailable_states()
 
     def _expire_statuses(self):
-        now = self._clock()
+        now = self._wall_clock()
+        changed = False
         for index, status in enumerate(self._states):
-            checked_at = self._status_times[index]
-            if (status in ('available', 'unavailable') and checked_at is not None and
+            checked_at = self._status_checked_at[index]
+            if (status == 'unavailable' and checked_at is not None and
                     now - checked_at > self._status_ttl):
-                self._states[index] = 'unknown'
-                self._stale[index] = True
+                self._states[index] = 'available'
+                self._status_checked_at[index] = None
+                changed = True
+        if changed:
+            self._save_unavailable_states()
 
     def _reset_retry_state(self):
         self._automatic_retries = 0
         self._retry_due = None
-        self._last_retry_at = float("-inf")
 
     def _retry_if_due(self):
         if (self._retry_due is not None and self._clock() >= self._retry_due and
@@ -89,52 +144,90 @@ class Controller:
         return False
 
     def _refresh(self):
-        if self.playing_index is not None:
-            self._playback = self.player.status()
-            state = self._playback.state
-            mapped = {
-                'playing': 'available', 'loading': 'loading',
-                'unavailable': 'unavailable', 'stopped': 'unknown',
-            }.get(state, 'unknown')
-            if not (self._stale[self.playing_index] and state == 'unavailable'):
-                if (mapped != self._states[self.playing_index] or
-                        state in ('playing', 'loading')):
-                    self._set_channel_state(self.playing_index, mapped, observed=state in {
-                        'playing', 'loading', 'unavailable'
-                    })
-            retryable = (state == 'unavailable' or
-                         (state == 'unknown' and self._playback.error in _RETRYABLE_UNKNOWN))
-            engine = self.config.channels[self.playing_index].source.get('engine')
-            automatic_retry = retryable and engine != 'browser'
-            if automatic_retry and self._playback.error != 'unsupported_source':
+        if self.playing_index is None:
+            return
+        index = self.playing_index
+        self._playback = self.player.status()
+        state = self._playback.state
+        engine = self.config.channels[index].source.get('engine')
+
+        if state == 'playing':
+            self._set_channel_state(index, 'available', observed=True)
+            self._failure_return_due = None
+            self._failure_recorded = False
+            self._reset_retry_state()
+            return
+
+        if state == 'loading':
+            if self._states[index] != 'unavailable':
+                self._set_channel_state(index, 'loading', observed=True)
+            self._retry_due = None
+            return
+
+        retryable = (state in ('unavailable', 'stopped') or
+                     (state == 'unknown' and self._playback.error in _RETRYABLE_UNKNOWN))
+        automatic_retry = retryable and engine != 'browser'
+        if automatic_retry and self._automatic_retries < self._retry_limit:
+            if self._retry_due is None:
+                delay = self._retry_base * (2 ** self._automatic_retries)
+                self._retry_due = self._clock() + delay
+                self._playback = PlaybackStatus('loading')
+                if self._states[index] != 'unavailable':
+                    self._set_channel_state(index, 'loading', observed=True)
+                return
+            if self._retry_if_due():
+                self._playback = self.player.status()
+                retry_state = self._playback.state
+                if retry_state == 'playing':
+                    return self._refresh()
+                if retry_state == 'loading':
+                    if self._states[index] != 'unavailable':
+                        self._set_channel_state(index, 'loading', observed=True)
+                    return
                 if self._automatic_retries < self._retry_limit:
-                    if self._retry_due is None:
-                        delay = self._retry_base * (2 ** self._automatic_retries)
-                        self._retry_due = self._clock() + delay
-                    elif self._retry_if_due():
-                        self._playback = self.player.status()
-                        retry_state = self._playback.state
-                        retry_mapped = {
-                            'playing': 'available', 'loading': 'loading',
-                            'unavailable': 'unavailable', 'stopped': 'unknown',
-                        }.get(retry_state, 'unknown')
-                        self._set_channel_state(self.playing_index, retry_mapped,
-                                                observed=retry_state in {
-                                                    'playing', 'loading', 'unavailable'
-                                                })
+                    delay = self._retry_base * (2 ** self._automatic_retries)
+                    self._retry_due = self._clock() + delay
+                    self._playback = PlaybackStatus('loading')
+                    return
             else:
-                self._retry_due = None
+                self._playback = PlaybackStatus('loading')
+                return
+
+        terminal_failure = (state in ('manual', 'unavailable', 'unsupported', 'stopped') or
+                            (state == 'unknown' and self._playback.error is not None))
+        if terminal_failure:
+            error = self._playback.error or 'source_unavailable'
+            self._playback = PlaybackStatus('unavailable', error)
+            self._set_channel_state(index, 'unavailable', observed=True,
+                                    new_failure=not self._failure_recorded)
+            self._failure_recorded = True
+            self._retry_due = None
+            if self._failure_return_due is None:
+                self._failure_return_due = self._clock() + self._failure_notice_seconds
+            elif self._clock() >= self._failure_return_due:
+                self._return_to_dashboard()
+            return
+
+        self._retry_due = None
+
+    def _return_to_dashboard(self):
+        self._stop()
+        self.playing_index = None
+        self._playback = PlaybackStatus('stopped')
+        self.view = 'menu'
+        self._failure_return_due = None
 
     def _stop(self):
-        if self.playing_index is not None and (self._states[self.playing_index] == "loading" or
-                (self.mode == "direct" and self._states[self.playing_index] == "available")):
-            self._set_channel_state(self.playing_index, "unknown")
+        if self.playing_index is not None and self._states[self.playing_index] == 'loading':
+            self._set_channel_state(self.playing_index, 'available')
         self.player.stop()
         self._reset_retry_state()
+        self._failure_return_due = None
 
     def _play_selected(self):
         self._stop()
         self.playing_index = self.selected_index
+        self._failure_recorded = False
         self._persist_selection()
         self.player.play(self.config.channels[self.selected_index].source)
         self.view = 'playing'
@@ -143,7 +236,6 @@ class Controller:
     def action(self, action: str, columns: int = 1):
         with self._lock:
             self._refresh()
-            now = self._clock()
             self._expire_statuses()
             count = len(self.config.channels)
             if action in ('up', 'down') and self.view == 'menu':
@@ -159,36 +251,13 @@ class Controller:
             elif action == 'confirm':
                 if self.view == 'menu':
                     self._play_selected()
-                elif (self.playing_index is not None and
-                      (self._playback.state == 'unavailable' or
-                       (self._playback.state == 'unsupported' and
-                        self._playback.error == 'browser_control_unavailable') or
-                       (self._playback.state == 'unknown' and
-                        self._playback.error in _RETRYABLE_UNKNOWN))):
-                    if now - self._last_retry_at >= self._manual_retry_interval:
-                        self._last_retry_at = now
-                        self._retry_due = None
-                        self._automatic_retries = 0
-                        self.player.retry()
-                        self._playback = self.player.status()
-                        mapped = {
-                            'playing': 'available', 'loading': 'loading',
-                            'unavailable': 'unavailable', 'stopped': 'unknown',
-                        }.get(self._playback.state, 'unknown')
-                        self._set_channel_state(self.playing_index, mapped, observed=
-                                                self._playback.state in {
-                                                    'playing', 'loading', 'unavailable'
-                                                })
             elif action in ('channel_up', 'channel_down'):
                 self.selected_index = (self.selected_index + (1 if action == 'channel_up' else -1)) % count
                 self._persist_selection()
                 if self.view == 'playing':
                     self._play_selected()
             elif action in ('back', 'menu', 'home'):
-                self._stop()
-                self.playing_index = None
-                self._playback = PlaybackStatus('stopped')
-                self.view = 'menu'
+                self._return_to_dashboard()
             elif action not in ('up', 'down', 'left', 'right', 'confirm'):
                 raise ValueError('Unknown action')
             return self.snapshot()
@@ -206,8 +275,7 @@ class Controller:
                 'channels': [
                     {'id': channel.id, 'name': channel.name, 'icon': channel.icon,
                      'status': self._states[i],
-                     'status_checked_at': self._status_checked_at[i],
-                     'status_stale': self._stale[i]}
+                     'status_checked_at': self._status_checked_at[i]}
                     for i, channel in enumerate(self.config.channels)
                 ],
                 'selected_index': self.selected_index,

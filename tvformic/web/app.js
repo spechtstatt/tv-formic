@@ -6,23 +6,20 @@
     content: $('content'), list: $('channel-list'), title: $('title'),
     eyebrow: $('eyebrow'), counter: $('counter'), help: $('help'),
     notice: $('notice'), player: $('player'), playerLabel: $('player-label'),
-    playerName: $('player-name'), simulated: $('simulated'),
+    playerMark: $('player-mark'), playerName: $('player-name'), simulated: $('simulated'),
     playerHelp: $('player-help'), language: $('language'), connection: $('connection'),
   };
   const defaults = {
-    title: 'Channels', playing: 'Playing', available: 'Available',
-    unavailable: 'Unavailable', unknown: 'Status unknown', loading: 'Connecting…',
-    stale: 'Status needs a refresh',
+    title: 'Channels', playing: 'Playing',
+    unavailable: 'Temporarily unavailable', loading: 'Loading…',
     simulated: 'Playback is simulated', direct_mode: 'TV mode · direct sources',
     direct_playing: 'Playing', direct_available: 'Available', unsupported: 'This source is not supported yet',
     connected: 'Connected', disconnected: 'Disconnected',
     help_menu: '↑ ↓ Select · Enter Tune in · M Menu',
     help_playing: 'Home Return to channels · Back',
-    help_unavailable: 'Enter Retry · Home Return to channels',
+    help_unavailable: 'Returning to channels…',
     help_unsupported: 'Home Return to channels',
-    manual: 'Confirm playback in the player', browser_unavailable: 'Firefox is not ready',
-    help_manual: 'Select Play or press Space · Home Return to channels',
-    help_unknown: 'Enter Retry · Home Return to channels',
+    browser_unavailable: 'Temporarily unavailable',
     help_browser: 'Home Return to channels',
   };
   let state = null;
@@ -55,21 +52,18 @@
 
     if (playing) {
       const channel = channels[selected];
-      els.playerLabel.textContent = state.playback_error === 'browser_control_unavailable' ? strings.browser_unavailable
-        : state.playback_state === 'unsupported' ? strings.unsupported
-        : state.playback_state === 'manual' ? strings.manual
-        : state.playback_state === 'unknown' ? strings.unknown
-        : channel?.status === 'loading' ? strings.loading
-        : channel?.status === 'unavailable' ? strings.unavailable
+      const unavailable = channel?.status === 'unavailable' || state.playback_state === 'unavailable';
+      const loading = state.playback_state === 'loading' || channel?.status === 'loading';
+      els.player.classList.toggle('loading', loading);
+      els.player.classList.toggle('unavailable', unavailable);
+      els.playerMark.textContent = loading ? '' : unavailable ? '!' : '▶';
+      els.playerLabel.textContent = unavailable ? strings.unavailable
+        : loading ? strings.loading
         : state.mode === 'simulation' ? strings.playing : strings.direct_playing;
       els.playerName.textContent = channel?.name || '';
       els.simulated.hidden = state.mode !== 'simulation';
       els.simulated.textContent = strings.simulated;
-      els.playerHelp.textContent = state.playback_error === 'browser_control_unavailable' ? strings.help_browser
-        : state.playback_state === 'unsupported' ? strings.help_unsupported
-        : state.playback_state === 'manual' ? strings.help_manual
-        : state.playback_state === 'unknown' ? strings.help_unknown
-        : channel?.status === 'unavailable' ? strings.help_unavailable : strings.help_playing;
+      els.playerHelp.textContent = unavailable ? strings.help_unavailable : strings.help_playing;
       return;
     }
 
@@ -102,11 +96,12 @@
       const status = document.createElement('div');
       status.className = 'channel-status';
       const key = String(channel.status || '').toLowerCase();
-      status.textContent = channel.status_stale ? strings.stale
-        : key === 'available' ? (state.mode === 'simulation' ? strings.available : strings.direct_available)
-        : key === 'unavailable' ? strings.unavailable
-        : key === 'loading' ? strings.loading : strings.unknown;
-      status.classList.add(key === 'available' ? 'available' : key === 'unavailable' ? 'unavailable' : 'unknown');
+      if (key === 'unavailable') {
+        status.textContent = strings.unavailable;
+        status.classList.add('unavailable');
+      } else {
+        status.hidden = true;
+      }
       info.append(name, status);
       card.append(icon, info);
       if (index === selected) {

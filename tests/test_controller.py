@@ -11,10 +11,12 @@ class ControllerTests(unittest.TestCase):
         self.channels = [SimpleNamespace(id='a', name='A', icon=None, source={}),
                          SimpleNamespace(id='b', name='B', icon=None,
                                          source={'simulate': 'unavailable'})]
-        self.controller = Controller(SimpleNamespace(language='fr', channels=self.channels), self.player)
+        self.controller = Controller(SimpleNamespace(language='fr', channels=self.channels),
+                                     self.player, clock=lambda: self.now,
+                                     wall_clock=lambda: 1000 + self.now, retry_limit=0)
 
     def test_select_switch_and_return_home(self):
-        self.assertEqual(self.controller.snapshot()['channels'][0]['status'], 'unknown')
+        self.assertEqual(self.controller.snapshot()['channels'][0]['status'], 'available')
         state = self.controller.action('confirm')
         self.assertEqual((state['view'], state['channels'][0]['status']), ('playing', 'loading'))
         self.now = 2
@@ -24,9 +26,10 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual((state['selected_index'], state['channels'][1]['status']), (1, 'loading'))
         self.now = 4
         self.assertEqual(self.controller.snapshot()['channels'][1]['status'], 'unavailable')
-        self.assertEqual(self.controller.action('confirm')['channels'][1]['status'], 'loading')
-        state = self.controller.action('home')
+        self.now = 8
+        state = self.controller.snapshot()
         self.assertEqual(state['view'], 'menu')
+        self.assertEqual(state['channels'][1]['status'], 'unavailable')
         self.assertEqual(self.player.status().state, 'stopped')
         self.assertEqual(state['playback_state'], 'stopped')
 
@@ -44,21 +47,44 @@ class ControllerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.controller.action('not-an-action')
 
-    def test_unavailable_state_expires_to_stale_unknown(self):
+    def test_unavailable_state_expires_to_presumed_available(self):
         controller = Controller(SimpleNamespace(language='fr', channels=self.channels),
-                                self.player, clock=lambda: self.now, status_ttl=5,
-                                retry_limit=0)
+                                self.player, clock=lambda: self.now,
+                                wall_clock=lambda: 1000 + self.now, status_ttl=5,
+                                failure_notice_seconds=1, retry_limit=0)
         controller.action('right')
         controller.action('confirm')
         self.now = 2
         failed = controller.snapshot()['channels'][1]
         self.assertEqual(failed['status'], 'unavailable')
-        self.assertFalse(failed['status_stale'])
         self.now = 8
-        stale = controller.snapshot()['channels'][1]
-        self.assertEqual(stale['status'], 'unknown')
-        self.assertTrue(stale['status_stale'])
-        self.assertIsNotNone(stale['status_checked_at'])
+        expired = controller.snapshot()['channels'][1]
+        self.assertEqual(expired['status'], 'available')
+        self.assertIsNone(expired['status_checked_at'])
+
+    def test_browser_manual_play_prompt_returns_to_dashboard_without_confirmation(self):
+        class BrowserManualPlayer:
+            def __init__(self): self.current = 'stopped'; self.stops = 0
+            def play(self, _source): self.current = 'manual'
+            def status(self): return SimpleNamespace(state=self.current, error='play_action_required')
+            def retry(self): self.current = 'manual'
+            def stop(self): self.current = 'stopped'; self.stops += 1
+
+        now = [0.0]
+        channel = SimpleNamespace(id='browser', name='Browser', icon=None,
+                                  source={'engine': 'browser'})
+        player = BrowserManualPlayer()
+        controller = Controller(SimpleNamespace(language='fr', channels=[channel]), player,
+                                clock=lambda: now[0], retry_limit=2,
+                                failure_notice_seconds=4)
+        state = controller.action('confirm')
+        self.assertEqual(state['playback_state'], 'unavailable')
+        self.assertEqual(state['channels'][0]['status'], 'unavailable')
+        now[0] = 4
+        state = controller.snapshot()
+        self.assertEqual(state['view'], 'menu')
+        self.assertEqual(state['channels'][0]['status'], 'unavailable')
+        self.assertEqual(player.stops, 2)
 
     def test_retry_uses_bounded_exponential_backoff_and_home_stops(self):
         class AlwaysFailPlayer:
@@ -78,21 +104,21 @@ class ControllerTests(unittest.TestCase):
         controller = Controller(SimpleNamespace(language='fr', channels=self.channels), player,
                                 clock=lambda: now[0], retry_limit=2, retry_base=1)
         controller.action('confirm')
-        self.assertEqual(controller.snapshot()['playback_state'], 'unavailable')
+        self.assertEqual(controller.snapshot()['playback_state'], 'loading')
         now[0] = 1
         controller.snapshot()
         self.assertEqual(player.retries, 1)
-        now[0] = 1.1
-        controller.snapshot()  # Schedule retry two after a two-second backoff.
-        now[0] = 3.09
+        now[0] = 2.99
         controller.snapshot()
         self.assertEqual(player.retries, 1)
-        now[0] = 3.1
+        now[0] = 3.0
         controller.snapshot()
         self.assertEqual(player.retries, 2)
         now[0] = 10
-        controller.snapshot()
+        state = controller.snapshot()
         self.assertEqual(player.retries, 2)
+        self.assertEqual(state['view'], 'menu')
+        self.assertEqual(state['channels'][0]['status'], 'unavailable')
         self.assertEqual(controller.action('home')['view'], 'menu')
         self.assertEqual(player.current, 'stopped')
         self.assertGreaterEqual(player.stops, 1)
