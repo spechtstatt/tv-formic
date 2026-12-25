@@ -15,12 +15,14 @@ class FakeFirefoxSession:
         self.dashboard_focused = 0
         self.focus_result = True
         self.keys_sent = []
+        self.presented = 0
 
     def connect(self): pass
     def open_stream(self, url): self.urls.append(url)
     def inspect_video(self): return self.videos
     def focus_player(self, max_tabs): return self.focus_result
     def send_key(self, key): self.keys_sent.append(key)
+    def present_stream(self): self.presented += 1
     def close_stream(self):
         self.closed_tabs += 1
         self.dashboard_focused += 1
@@ -60,14 +62,17 @@ class BrowserPlayerTests(unittest.TestCase):
                                'autoplayPrompt': True}
         self.assertEqual(self.player.status(), PlaybackStatus('loading'))
         self.assertEqual(self.session.keys_sent, ['f', 'Space'])
+        self.assertEqual(self.session.presented, 0)
         self.session.videos = [{'readyState': 3, 'paused': False, 'error': False,
                                 'currentTime': 2.0}]
         self.assertEqual(self.player.status(), PlaybackStatus('loading'))
         self.session.videos = {'videos': [{'readyState': 3, 'paused': False, 'error': False,
                                            'currentTime': 3.0}], 'fullscreen': True}
         self.assertEqual(self.player.status(), PlaybackStatus('playing'))
+        self.assertEqual(self.session.presented, 1)
         self.session.videos['videos'][0]['currentTime'] = 4.0
         self.assertEqual(self.player.status(), PlaybackStatus('playing'))
+        self.assertEqual(self.session.presented, 1)
         self.session.videos = [{'readyState': 4, 'paused': True, 'error': False,
                                 'currentTime': 3.0}]
         self.assertEqual(self.player.status(), PlaybackStatus('manual', 'play_action_required'))
