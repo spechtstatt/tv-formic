@@ -33,7 +33,9 @@ def main(argv=None):
         if args.mode == 'direct':
             from .mpv import MPVPlayer
             from .routing import DirectPlayerRouter
-            player = DirectPlayerRouter(MPVPlayer())
+            router = DirectPlayerRouter(MPVPlayer())
+            from .async_player import AsyncPlayer
+            player = AsyncPlayer(router)
         else:
             player = SimulatedPlayer()
         controller = Controller(config, player, mode=args.mode, state_store=StateStore())
@@ -44,7 +46,7 @@ def main(argv=None):
     url = f'http://127.0.0.1:{server.server_port}/'
     if args.mode == 'direct':
         from .browser import FirefoxPlayer
-        player.add_player('browser', FirefoxPlayer(
+        router.add_player('browser', FirefoxPlayer(
             dashboard_url=url, marionette_port=args.marionette_port))
         player.set_action_handler(controller.player_action)
     print(f'tv-formic {args.mode}: {url} (Ctrl+C to stop)', flush=True)

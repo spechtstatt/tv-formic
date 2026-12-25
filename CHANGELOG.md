@@ -12,6 +12,7 @@
 - Added automatic return to the dashboard after a brief unavailable message, bounded retry backoff, and Home recovery.
 - Added an opt-in Firefox/ORF path that opens official live pages in the authorized browser session, focuses the video with keyboard navigation, enters fullscreen, and starts playback when ORF's autoplay prompt appears.
 - Added experimental automatic virtual display setup based on the connected TV's geometry for browser playback, with a regular browser fallback.
+- Moved player operations off the input path so loading and dashboard actions respond without waiting for browser or MPV startup.
 
 ## v0.1.0
 

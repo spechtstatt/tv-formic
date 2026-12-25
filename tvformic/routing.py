@@ -28,6 +28,16 @@ class DirectPlayerRouter:
         """Register an optional engine after the dashboard URL is known."""
         self.players[engine] = player
 
+    def set_cancellation_check(self, checker):
+        setter = getattr(self._active_player, 'set_cancellation_check', None)
+        if setter:
+            setter(checker)
+
+    def cancel_input(self):
+        cancel = getattr(self._active_player, 'cancel_input', None)
+        if cancel:
+            cancel()
+
     def is_current_event(self, token):
         return self._active and self._accept_events and token == self._generation
 
