@@ -73,7 +73,7 @@ Dashboard images are optional. Place PNG, JPEG or WebP files (up to 2 MB each) i
 "symbol": "icons/france24-logo.png"
 ```
 
-The thumbnail is displayed on the channel tile with the symbol overlaid. The loading view uses the symbol, thumbnail, legacy icon, or an app-designed name card, in that order. Existing `icon` settings continue to work as the tile image when no thumbnail is configured. The name card also appears when an image fails to load. Set `tile_style` to `red`, `blue`, `dark`, or `slate`, and optionally set `tile_label` to a short name; otherwise the channel's display name is used. Channel names identify their respective channels and do not imply affiliation, sponsorship or endorsement. See [optional image guidance](config/icons/README.md).
+The thumbnail fills the channel tile with the symbol overlaid; the name is not repeated beside it. Choose images that make the channel recognizable. The loading view uses the symbol, thumbnail, legacy icon, or an app-designed name card, in that order. Existing `icon` settings continue to work as the tile image when no thumbnail is configured. The name card also appears when an image fails to load. Set `tile_style` to `red`, `blue`, `dark`, or `slate`, and optionally set `tile_label` to a short name; otherwise the channel's display name is used. Channel names identify their respective channels and do not imply affiliation, sponsorship or endorsement. See [optional image guidance](config/icons/README.md).
 
 ```json
 {"id": "test", "name": "Test", "icon": null,
