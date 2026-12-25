@@ -6,7 +6,7 @@
     content: $('content'), list: $('channel-list'), title: $('title'),
     eyebrow: $('eyebrow'), counter: $('counter'), help: $('help'),
     notice: $('notice'), player: $('player'), playerLabel: $('player-label'),
-    playerMark: $('player-mark'), playerName: $('player-name'), simulated: $('simulated'),
+    playerMark: $('player-mark'), playerArt: $('player-art'), playerName: $('player-name'), simulated: $('simulated'),
     playerHelp: $('player-help'), language: $('language'), connection: $('connection'),
   };
   const defaults = {
@@ -54,6 +54,28 @@
       const channel = channels[selected];
       const unavailable = channel?.status === 'unavailable' || state.playback_state === 'unavailable';
       const loading = state.playback_state === 'loading' || channel?.status === 'loading';
+      els.playerArt.hidden = !loading;
+      if (loading) {
+        const artworkKey = JSON.stringify([channel?.id, channel?.symbol, channel?.thumbnail, channel?.icon]);
+        if (els.playerArt.dataset.key !== artworkKey) {
+          els.playerArt.dataset.key = artworkKey;
+          const candidates = [...new Set([channel?.symbol, channel?.thumbnail, channel?.icon].filter(Boolean))];
+          const showArtwork = () => {
+            if (els.playerArt.dataset.key !== artworkKey) return;
+            const src = candidates.shift();
+            if (!src) {
+              els.playerArt.textContent = initials(channel?.name);
+              return;
+            }
+            const img = document.createElement('img');
+            img.alt = '';
+            img.onerror = showArtwork;
+            img.src = src;
+            els.playerArt.replaceChildren(img);
+          };
+          showArtwork();
+        }
+      }
       els.player.classList.toggle('loading', loading);
       els.player.classList.toggle('unavailable', unavailable);
       els.playerMark.textContent = loading ? '' : unavailable ? '!' : '▶';

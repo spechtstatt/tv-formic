@@ -247,6 +247,25 @@ h1 {
   box-shadow:0 0 70px #65e0ba33;
   margin-bottom:24px
 }
+.player-art {
+  width:min(340px,75vw);
+  height:160px;
+  display:grid;
+  place-items:center;
+  overflow:hidden;
+  margin-bottom:24px;
+  border-radius:14px;
+  background:#24364b;
+  color:#f1f5fa;
+  font-size:48px;
+  font-weight:800
+}
+.player-art img {
+  width:100%;
+  height:100%;
+  object-fit:contain
+}
+.player-art[hidden] { display:none }
 .player.loading .player-mark {
   padding:0;
   color:transparent;

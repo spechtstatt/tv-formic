@@ -73,7 +73,7 @@ Dashboard images are optional. Place PNG, JPEG or WebP files (up to 2 MB each) i
 "symbol": "icons/france24-logo.png"
 ```
 
-The thumbnail is displayed on the channel tile with the symbol overlaid. Existing `icon` settings continue to work as the tile image when no thumbnail is configured. If no image can be loaded, the channel's initials are shown. Supply images you are authorized to use; the repository does not include broadcaster logos.
+The thumbnail is displayed on the channel tile with the symbol overlaid. The loading view uses the symbol, thumbnail, legacy icon, or channel initials, in that order. Existing `icon` settings continue to work as the tile image when no thumbnail is configured. If no image can be loaded, the channel's initials are shown. See [image sources and rights](config/icons/README.md) for the example images.
 
 ```json
 {"id": "test", "name": "Test", "icon": null,
