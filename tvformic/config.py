@@ -1,0 +1,95 @@
+"""Configuration loading for tv-formic."""
+
+from dataclasses import dataclass
+import json
+import re
+import warnings
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+
+@dataclass(frozen=True)
+class Channel:
+    id: str
+    name: str
+    icon: str | None
+    source: dict[str, str]
+
+
+@dataclass(frozen=True)
+class AppConfig:
+    language: str
+    channels: list[Channel]
+
+
+def _nonempty_string(value: Any, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field} must be a non-empty string")
+    if value != value.strip():
+        raise ValueError(f"{field} must not have surrounding whitespace")
+    return value
+
+
+def _parse_channel(value: Any, index: int) -> Channel:
+    prefix = f"channels[{index}]"
+    if not isinstance(value, dict):
+        raise ValueError(f"{prefix} must be an object")
+    channel_id = _nonempty_string(value.get("id"), f"{prefix}.id")
+    name = _nonempty_string(value.get("name"), f"{prefix}.name")
+    icon = value.get("icon")
+    if icon is not None and (not isinstance(icon, str) or not re.fullmatch(
+            r"icons/[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.(?:png|jpe?g|webp)", icon, re.IGNORECASE)):
+        raise ValueError(f"{prefix}.icon must be null or a local icons/ PNG, JPEG or WebP path")
+
+    source = value.get("source")
+    if not isinstance(source, dict) or not {"engine"} <= set(source) or not set(source) <= {"engine", "url", "simulate"}:
+        raise ValueError(f"{prefix}.source must contain engine and only engine, url, and simulate")
+    engine = _nonempty_string(source.get("engine"), f"{prefix}.source.engine")
+    if engine not in {"browser", "mpv", "simulated"}:
+        raise ValueError(f"{prefix}.source.engine must be browser, mpv, or simulated")
+    parsed_source = {"engine": engine}
+    if "url" in source:
+        url = _nonempty_string(source.get("url"), f"{prefix}.source.url")
+        parts = urlsplit(url)
+        if parts.scheme not in {"http", "https"} or not parts.netloc or parts.username or parts.password:
+            raise ValueError(f"{prefix}.source.url must be an HTTP(S) URL without credentials")
+        parsed_source["url"] = url
+    elif engine != "simulated":
+        raise ValueError(f"{prefix}.source.url is required unless engine is simulated")
+    if "simulate" in source:
+        simulate = _nonempty_string(source.get("simulate"), f"{prefix}.source.simulate")
+        if simulate != "unavailable":
+            raise ValueError(f"{prefix}.source.simulate must be unavailable")
+        if engine != "simulated":
+            raise ValueError(f"{prefix}.source.simulate is only valid for simulated engine")
+        parsed_source["simulate"] = simulate
+    return Channel(channel_id, name, icon, parsed_source)
+
+
+def load_config(path: str | Path) -> AppConfig:
+    """Load a JSON config, defaulting the interface language to French."""
+    try:
+        with Path(path).open("r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"invalid configuration JSON: {exc.msg}") from exc
+    if not isinstance(data, dict):
+        raise ValueError("configuration must be a JSON object")
+
+    language = data.get("language", "fr")
+    if not isinstance(language, str) or not language.strip():
+        raise ValueError("language must be a non-empty string")
+    language = language.lower()
+    if language not in {"fr", "de"}:
+        warnings.warn(f"Unsupported language {language!r}; using French", RuntimeWarning)
+        language = "fr"
+
+    raw_channels = data.get("channels")
+    if not isinstance(raw_channels, list) or not raw_channels:
+        raise ValueError("channels must be a non-empty list")
+    channels = [_parse_channel(item, i) for i, item in enumerate(raw_channels)]
+    ids = [channel.id for channel in channels]
+    if len(ids) != len(set(ids)):
+        raise ValueError("channel ids must be unique")
+    return AppConfig(language, channels)
