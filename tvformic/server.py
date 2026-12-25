@@ -14,6 +14,7 @@ STATIC = {'/': ('index.html', 'text/html; charset=utf-8'),
           '/style.css': ('style.css', 'text/css; charset=utf-8'),
           '/app.js': ('app.js', 'text/javascript; charset=utf-8')}
 STRING_KEYS = ('title', 'playing', 'available', 'unavailable', 'unknown', 'loading',
+               'stale',
                'simulated', 'help_menu', 'help_playing', 'help_unavailable', 'connected', 'disconnected',
                'direct_mode', 'direct_playing', 'direct_available', 'unsupported', 'help_unsupported')
 

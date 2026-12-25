@@ -139,6 +139,10 @@ h1 {
 .channel.unavailable:not(.selected) {
   opacity:.65
 }
+.channel.unavailable .channel-icon {
+  opacity:.45;
+  filter:grayscale(1)
+}
 .channel.selected {
   border-color:var(--accent);
   background:linear-gradient(145deg,#1c3e43,#142b35);

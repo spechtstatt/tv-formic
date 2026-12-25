@@ -35,9 +35,9 @@ Use the same Python executable with `--version` to check that it is at least 3.1
 
 Open the printed address, normally `http://127.0.0.1:8765/`. Alternatively use `python3 -m tvformic --open` to ask the operating system to open a browser. Use `--port 0` to choose an available port and `--config /path/to/channels.json` to load a different configuration. Stop the server with Ctrl+C in the terminal.
 
-The server listens only on the local loopback interface and is a development tool, not an authenticated remote administration service. Don't expose it to other devices or the internet. The default mode does not start MPV or a browser provider. Browser-based provider playback, unattended startup, comprehensive live availability checks and state persistence are not yet implemented.
+The server listens only on the local loopback interface and is a development tool, not an authenticated remote administration service. Don't expose it to other devices or the internet. The default mode does not start MPV or a browser provider. The app remembers the last selected channel ID in `$XDG_STATE_HOME/tv-formic/state.json` (or `~/.local/state/tv-formic/state.json`) and restores its menu selection on restart; it does not automatically start that channel. No provider credentials or playback status are persisted.
 
-Use arrow keys to navigate the menu, Enter to select or retry, Page Up/Down to change channels, and Home, Escape or M to return to the menu. The screen clearly identifies simulated playback. Some keys need focus in the browser window.
+Use arrow keys to navigate the menu, Enter to select or retry, Page Up/Down to change channels, and Home, Escape or M to return to the menu. Channel status begins as unknown, changes only from observed playback, and expires back to unknown after five minutes. A confirmed unavailable source is retried automatically at most twice with a one-second then two-second delay; Enter requests a manual retry, and Home stops playback and returns to the dashboard. The screen clearly identifies simulated playback. Some keys need focus in the browser window.
 
 ## Test direct streams with MPV (Linux)
 

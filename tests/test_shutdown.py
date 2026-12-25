@@ -72,6 +72,7 @@ class DirectModeShutdownTests(unittest.TestCase):
             env = os.environ.copy()
             env["PATH"] = str(fake_bin) + os.pathsep + env.get("PATH", "")
             env["PYTHONPATH"] = str(PROJECT) + os.pathsep + env.get("PYTHONPATH", "")
+            env["XDG_STATE_HOME"] = str(temp_path / "state")
             log_path = temp_path / "server.log"
             server = None
             child_pid = None
