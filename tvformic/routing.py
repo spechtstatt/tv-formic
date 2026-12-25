@@ -5,20 +5,28 @@ from .playback import PlaybackStatus, Player
 
 
 class DirectPlayerRouter:
-    """Use MPV for configured direct sources; never pretend other sources play."""
+    """Route configured MPV and official-browser sources without leaking UI details."""
 
-    def __init__(self, mpv: Player):
+    def __init__(self, mpv: Player, browser: Player | None = None):
+        self.players = {'mpv': mpv}
+        if browser is not None:
+            self.players['browser'] = browser
         self.mpv = mpv
         self._active = False
         self._accept_events = False
         self._generation = 0
         self._handler = None
         self._source = None
+        self._active_player = None
         self._status = PlaybackStatus('stopped')
 
     def set_action_handler(self, handler):
         """Receive an action and run token; the controller validates the token."""
         self._handler = handler
+
+    def add_player(self, engine: str, player: Player):
+        """Register an optional engine after the dashboard URL is known."""
+        self.players[engine] = player
 
     def is_current_event(self, token):
         return self._active and self._accept_events and token == self._generation
@@ -26,35 +34,49 @@ class DirectPlayerRouter:
     def play(self, source: dict) -> None:
         self.stop()
         self._source = dict(source)
-        if source.get('engine') != 'mpv':
+        engine = source.get('engine')
+        selected = self.players.get(engine)
+        if selected is None:
             self._status = PlaybackStatus('unsupported', 'unsupported_source')
             return
         self._generation += 1
         token = self._generation
         self._active = True
         self._accept_events = True
-        handler = self._handler
-        self.mpv.set_action_handler(
-            (lambda action: handler(action, token)) if handler is not None else None
-        )
-        self.mpv.play(source)
+        self._active_player = selected
+        setter = getattr(selected, 'set_action_handler', None)
+        if setter:
+            setter(lambda action: self._dispatch_action(action, token))
+        selected.play(source)
+
+    def _dispatch_action(self, action, token):
+        if self.is_current_event(token) and self._handler is not None:
+            self._handler(action, token)
 
     def stop(self) -> None:
         self._generation += 1
         self._accept_events = False
         if self._active:
-            self.mpv.stop()
+            self._active_player.stop()
         self._active = False
+        self._active_player = None
         self._status = PlaybackStatus('stopped')
 
     def status(self) -> PlaybackStatus:
         if not self._active:
             return self._status
-        status = self.mpv.status()
-        if status.state in ('unavailable', 'stopped'):
+        status = self._active_player.status()
+        if status.state in ('unavailable', 'stopped', 'unsupported'):
             self._accept_events = False
         return status
 
     def retry(self) -> None:
         if self._source is not None:
             self.play(self._source)
+
+    def shutdown(self):
+        self.stop()
+        for player in self.players.values():
+            shutdown = getattr(player, 'shutdown', None)
+            if shutdown:
+                shutdown()
