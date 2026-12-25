@@ -51,6 +51,15 @@ class ConfigTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_config(self.write_config({"channels": [invalid]}))
 
+    def test_custom_card_style_and_label_are_validated(self):
+        channel = {"id": "one", "name": "One", "source": {"engine": "simulated"},
+                   "tile_style": "red", "tile_label": "One TV"}
+        loaded = load_config(self.write_config({"channels": [channel]})).channels[0]
+        self.assertEqual((loaded.tile_style, loaded.tile_label), ("red", "One TV"))
+        for field, value in (("tile_style", "unknown"), ("tile_label", "x" * 41)):
+            with self.assertRaises(ValueError):
+                load_config(self.write_config({"channels": [dict(channel, **{field: value})]}))
+
     def test_rejects_duplicate_ids_and_credentialed_urls(self):
         ch = {"id": "same", "name": "One", "icon": None,
               "source": {"engine": "mpv", "url": "https://example.test/live"}}

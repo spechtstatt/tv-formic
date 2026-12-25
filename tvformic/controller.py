@@ -276,6 +276,8 @@ class Controller:
                     {'id': channel.id, 'name': channel.name, 'icon': channel.icon,
                      'thumbnail': getattr(channel, 'thumbnail', None),
                      'symbol': getattr(channel, 'symbol', None),
+                     'tile_style': getattr(channel, 'tile_style', 'slate'),
+                     'tile_label': getattr(channel, 'tile_label', None),
                      'status': self._states[i],
                      'status_checked_at': self._status_checked_at[i]}
                     for i, channel in enumerate(self.config.channels)
