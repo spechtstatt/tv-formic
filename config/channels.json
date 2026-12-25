@@ -9,8 +9,10 @@
         "engine": "browser",
         "url": "https://on.orf.at/live?channel=orf1"
       },
-      "thumbnail": "icons/orf1.png",
-      "symbol": null
+      "thumbnail": null,
+      "symbol": null,
+      "tile_style": "red",
+      "tile_label": "ORF 1"
     },
     {
       "id": "orf2",
@@ -20,8 +22,10 @@
         "engine": "browser",
         "url": "https://on.orf.at/live?channel=orf2"
       },
-      "thumbnail": "icons/orf2.jpg",
-      "symbol": null
+      "thumbnail": null,
+      "symbol": null,
+      "tile_style": "red",
+      "tile_label": "ORF 2"
     },
     {
       "id": "france24",
@@ -31,8 +35,10 @@
         "engine": "mpv",
         "url": "https://live.france24.com/hls/live/2037179/F24_FR_HI_HLS/master_5000.m3u8"
       },
-      "thumbnail": "icons/france24.jpg",
-      "symbol": null
+      "thumbnail": null,
+      "symbol": null,
+      "tile_style": "blue",
+      "tile_label": "France 24"
     },
     {
       "id": "3sat",
@@ -42,8 +48,10 @@
         "engine": "mpv",
         "url": "https://zdf-hls-18.akamaized.net/hls/live/2016501/dach/high/master.m3u8"
       },
-      "thumbnail": "icons/3sat.jpg",
-      "symbol": null
+      "thumbnail": null,
+      "symbol": null,
+      "tile_style": "dark",
+      "tile_label": "3sat"
     }
   ]
 }

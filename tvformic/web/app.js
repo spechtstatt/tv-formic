@@ -26,9 +26,15 @@
   let pendingCount = 0;
   let queue = Promise.resolve();
 
-  function initials(name) {
-    return String(name || '?').trim().split(/\s+/).slice(0, 2)
-      .map(part => Array.from(part)[0] || '').join('').toUpperCase() || '?';
+  function customArtwork(channel) {
+    const artwork = document.createElement('span');
+    const themes = ['slate', 'red', 'blue', 'dark'];
+    artwork.className = 'custom-art custom-art--' + (themes.includes(channel?.tile_style) ? channel.tile_style : 'slate');
+    const label = document.createElement('span');
+    label.className = 'custom-art-label';
+    label.textContent = channel?.tile_label || channel?.name || '?';
+    artwork.append(label);
+    return artwork;
   }
 
   function disconnected() {
@@ -56,7 +62,7 @@
       const loading = state.playback_state === 'loading' || channel?.status === 'loading';
       els.playerArt.hidden = !loading;
       if (loading) {
-        const artworkKey = JSON.stringify([channel?.id, channel?.symbol, channel?.thumbnail, channel?.icon]);
+        const artworkKey = JSON.stringify([channel?.id, channel?.symbol, channel?.thumbnail, channel?.icon, channel?.tile_style, channel?.tile_label]);
         if (els.playerArt.dataset.key !== artworkKey) {
           els.playerArt.dataset.key = artworkKey;
           const candidates = [...new Set([channel?.symbol, channel?.thumbnail, channel?.icon].filter(Boolean))];
@@ -64,7 +70,7 @@
             if (els.playerArt.dataset.key !== artworkKey) return;
             const src = candidates.shift();
             if (!src) {
-              els.playerArt.textContent = initials(channel?.name);
+              els.playerArt.replaceChildren(customArtwork(channel));
               return;
             }
             const img = document.createElement('img');
@@ -102,15 +108,15 @@
       card.setAttribute('aria-selected', String(index === selected));
       const icon = document.createElement('div');
       icon.className = 'channel-icon';
-      icon.textContent = initials(channel.name);
+      icon.append(customArtwork(channel));
       const thumbnail = channel.thumbnail || channel.icon;
-      icon.classList.toggle('has-thumbnail', Boolean(channel.thumbnail));
+      icon.classList.toggle('has-thumbnail', Boolean(channel.thumbnail) || !thumbnail);
       if (thumbnail) {
         const image = document.createElement('img');
         image.className = 'channel-thumbnail';
         image.src = thumbnail;
         image.alt = '';
-        image.onerror = () => { image.remove(); icon.prepend(document.createTextNode(initials(channel.name))); };
+        image.onerror = () => { image.replaceWith(customArtwork(channel)); };
         icon.replaceChildren(image);
       }
       if (channel.symbol) {

@@ -17,6 +17,8 @@ class Channel:
     source: dict[str, str]
     thumbnail: str | None = None
     symbol: str | None = None
+    tile_style: str = 'slate'
+    tile_label: str | None = None
 
 
 @dataclass(frozen=True)
@@ -47,6 +49,15 @@ def _parse_channel(value: Any, index: int) -> Channel:
             raise ValueError(f"{prefix}.{field} must be null or a local icons/ PNG, JPEG or WebP path")
         images[field] = path
 
+    tile_style = value.get('tile_style', 'slate')
+    if tile_style not in ('slate', 'red', 'blue', 'dark'):
+        raise ValueError(f'{prefix}.tile_style must be slate, red, blue or dark')
+    tile_label = value.get('tile_label')
+    if tile_label is not None:
+        tile_label = _nonempty_string(tile_label, f'{prefix}.tile_label')
+        if len(tile_label) > 40:
+            raise ValueError(f'{prefix}.tile_label must be at most 40 characters')
+
     source = value.get("source")
     if not isinstance(source, dict) or not {"engine"} <= set(source) or not set(source) <= {"engine", "url", "simulate"}:
         raise ValueError(f"{prefix}.source must contain engine and only engine, url, and simulate")
@@ -70,7 +81,7 @@ def _parse_channel(value: Any, index: int) -> Channel:
             raise ValueError(f"{prefix}.source.simulate is only valid for simulated engine")
         parsed_source["simulate"] = simulate
     return Channel(channel_id, name, images['icon'], parsed_source,
-                   images['thumbnail'], images['symbol'])
+                   images['thumbnail'], images['symbol'], tile_style, tile_label)
 
 
 def load_config(path: str | Path) -> AppConfig:
