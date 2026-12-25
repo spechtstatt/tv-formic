@@ -1,7 +1,8 @@
 """Firefox/ORF adapter using a local geckodriver Marionette session.
 
 Firefox remains responsible for the official page, login, Widevine and playback
-policy. This adapter only opens/closes provider tabs and observes HTML video state.
+policy. This adapter opens/closes provider tabs, observes HTML video state, and
+uses the official ORF player's keyboard controls to start and fullscreen playback.
 """
 from __future__ import annotations
 
@@ -157,6 +158,13 @@ class FirefoxSession:
                         readyState: v.readyState, paused: v.paused, ended: v.ended,
                         error: Boolean(v.error), currentTime: Number(v.currentTime) || 0
                       })),
+                      fullscreen: Boolean(document.fullscreenElement ||
+                        document.webkitFullscreenElement ||
+                        Array.from(document.querySelectorAll('video')).some(v => {
+                          const r = v.getBoundingClientRect();
+                          return r.width >= window.innerWidth * 0.9 &&
+                                 r.height >= window.innerHeight * 0.85;
+                        })),
                       autoplayPrompt: /automatische wiedergabe|autoplay of videos is disabled|lecture automatique/i
                         .test(document.body ? document.body.innerText : '')
                     };
@@ -164,6 +172,40 @@ class FirefoxSession:
                 'args': []
             })
             return result if isinstance(result, (dict, list)) else []
+
+    def send_key(self, key):
+        """Send a WebDriver keyboard action to the currently focused page control."""
+        values = {'Space': '\uE00D', 'Tab': '\uE004'}
+        value = values.get(key, key if len(key) == 1 else None)
+        if value is None:
+            raise ValueError('unsupported browser key')
+        with self._lock:
+            self._request('POST', '/actions', {'actions': [{
+                'type': 'key', 'id': 'tvformic-provider-keyboard', 'actions': [
+                    {'type': 'keyDown', 'value': value},
+                    {'type': 'keyUp', 'value': value},
+                ]
+            }]})
+
+    def focus_player(self, max_tabs=24):
+        """Tab through visible controls until focus reaches the video surface."""
+        if not self.stream_handle:
+            raise BrowserControlError('provider tab is not open')
+        with self._lock:
+            self._request('POST', '/window', {'handle': self.stream_handle})
+            for _ in range(max_tabs + 1):
+                focused = self._request('POST', '/execute/sync', {'script': """
+                    const v = Array.from(document.querySelectorAll('video')).find(x => {
+                      const r = x.getBoundingClientRect();
+                      return r.width > 0 && r.height > 0;
+                    });
+                    const a = document.activeElement;
+                    return Boolean(v && a === v);
+                """, 'args': []})
+                if focused:
+                    return True
+                self.send_key('Tab')
+            return False
 
     def focus_dashboard(self):
         if self.dashboard_handle:
@@ -326,7 +368,8 @@ class FirefoxPlayer:
 
     def __init__(self, *, dashboard_url, session_factory=None, key_listener=None,
                  clock=time.monotonic, startup_timeout=45.0,
-                 progress_timeout=12.0, marionette_port=2828):
+                 progress_timeout=12.0, fullscreen_timeout=5.0,
+                 max_focus_tabs=24, marionette_port=2828):
         self.dashboard_url = dashboard_url
         self._session_factory = session_factory or (
             lambda: FirefoxSession(dashboard_url=dashboard_url,
@@ -335,6 +378,8 @@ class FirefoxPlayer:
         self._clock = clock
         self._startup_timeout = startup_timeout
         self._progress_timeout = progress_timeout
+        self._fullscreen_timeout = fullscreen_timeout
+        self._max_focus_tabs = max_focus_tabs
         self._session = None
         self._source = None
         self._status = PlaybackStatus('stopped')
@@ -343,6 +388,8 @@ class FirefoxPlayer:
         self._last_progress_at = 0.0
         self._handler = None
         self._token = 0
+        self._auto_start_attempted = False
+        self._fullscreen_requested_at = None
 
     def set_action_handler(self, handler):
         self._handler = handler
@@ -362,6 +409,8 @@ class FirefoxPlayer:
             self._started_at = self._clock()
             self._last_progress = None
             self._last_progress_at = self._started_at
+            self._auto_start_attempted = False
+            self._fullscreen_requested_at = None
             self._token += 1
             token = self._token
             def forward(action):
@@ -394,10 +443,25 @@ class FirefoxPlayer:
         if isinstance(observation, dict):
             videos = observation.get('videos', [])
             autoplay_prompt = bool(observation.get('autoplayPrompt'))
+            fullscreen = bool(observation.get('fullscreen'))
         else:  # Keep compatibility with lightweight player adapters and tests.
             videos = observation
             autoplay_prompt = False
+            fullscreen = False
         elapsed = self._clock() - self._started_at
+        if self._is_orf_source() and autoplay_prompt and not self._auto_start_attempted:
+            self._auto_start_attempted = True
+            try:
+                if not self._session.focus_player(self._max_focus_tabs):
+                    self._status = PlaybackStatus('unavailable', 'player_focus_failed')
+                    return self._status
+                self._session.send_key('f')
+                self._fullscreen_requested_at = self._clock()
+                self._session.send_key('Space')
+            except (BrowserControlError, OSError, AttributeError) as exc:
+                _LOG.warning('Could not activate official ORF player controls: %s', exc)
+                self._status = PlaybackStatus('unavailable', 'player_control_failed')
+                return self._status
         if not videos:
             if elapsed >= self._startup_timeout:
                 self._status = PlaybackStatus('unknown', 'player_not_detected')
@@ -408,7 +472,10 @@ class FirefoxPlayer:
             self._status = PlaybackStatus('unavailable', 'browser_media_error')
             return self._status
         if autoplay_prompt:
-            self._status = PlaybackStatus('manual', 'play_action_required')
+            if elapsed >= self._startup_timeout:
+                self._status = PlaybackStatus('unavailable', 'autoplay_not_started')
+            else:
+                self._status = PlaybackStatus('loading')
             return self._status
         advancing = [float(video.get('currentTime') or 0) for video in videos
                      if not video.get('paused') and int(video.get('readyState') or 0) >= 2]
@@ -418,7 +485,13 @@ class FirefoxPlayer:
                 self._last_progress = progress
                 self._last_progress_at = self._clock()
             if self._clock() - self._last_progress_at < self._progress_timeout:
-                self._status = PlaybackStatus('playing')
+                if fullscreen or not self._is_orf_source():
+                    self._status = PlaybackStatus('playing')
+                elif (self._fullscreen_requested_at is not None and
+                      self._clock() - self._fullscreen_requested_at >= self._fullscreen_timeout):
+                    self._status = PlaybackStatus('unavailable', 'fullscreen_failed')
+                else:
+                    self._status = PlaybackStatus('loading')
             elif elapsed >= self._startup_timeout:
                 self._status = PlaybackStatus('unknown', 'video_not_advancing')
             else:
@@ -433,6 +506,12 @@ class FirefoxPlayer:
         else:
             self._status = PlaybackStatus('loading')
         return self._status
+
+    def _is_orf_source(self):
+        if not self._source:
+            return False
+        host = (urlsplit(self._source.get('url', '')).hostname or '').lower()
+        return host == 'orf.at' or host.endswith('.orf.at')
 
     def retry(self):
         if self._source is not None:
