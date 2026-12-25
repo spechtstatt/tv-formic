@@ -278,6 +278,8 @@ class Controller:
                      'symbol': getattr(channel, 'symbol', None),
                      'tile_style': getattr(channel, 'tile_style', 'slate'),
                      'tile_label': getattr(channel, 'tile_label', None),
+                     'tile_title': getattr(channel, 'tile_title', None),
+                     'tile_subtitle': getattr(channel, 'tile_subtitle', None),
                      'status': self._states[i],
                      'status_checked_at': self._status_checked_at[i]}
                     for i, channel in enumerate(self.config.channels)

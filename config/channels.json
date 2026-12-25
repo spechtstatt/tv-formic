@@ -38,7 +38,8 @@
       "thumbnail": null,
       "symbol": null,
       "tile_style": "blue",
-      "tile_label": "France 24 Français"
+      "tile_title": "France 24",
+      "tile_subtitle": "Français"
     },
     {
       "id": "3sat",
