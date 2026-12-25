@@ -2,7 +2,7 @@
 
 ## Issues and milestones
 
-Before application or behavior-changing work, create or identify a GitHub issue and assign it to a version-named milestone such as `v0.5.2`. Create a dedicated issue branch from that milestone branch, for example `issue/123-short-description`, and do the issue's work there. Documentation, assets, configuration, pipelines, and similar non-application changes may proceed without an issue. The effect matters: any change to application behavior needs an issue, regardless of file type. These requirements are a contributor convention, not automatically enforced.
+Before application or behavior-changing work, create or identify a GitHub issue and assign it to a version-named milestone such as `v0.5.2`. Create a dedicated issue branch from that milestone branch, for example `issue/123-short-description`, and do the issue's work there. Behavior-neutral documentation, assets, configuration, pipelines, and similar maintenance changes do not need an issue or milestone and may use a short-lived branch with a PR directly to the default branch. The effect matters: any change to application behavior needs an issue, regardless of file type. These requirements are a contributor convention, not automatically enforced.
 
 Start a milestone from the default branch on `milestones/<version>`, for example `milestones/v0.5.2`. Immediately set `VERSION` to the version without `v` and add a matching `## v0.5.2` section below `Unreleased` in `CHANGELOG.md`, without inventing a release date. Commit those changes and open a draft milestone PR targeting the default branch. Issue branches must be based on the milestone branch, and their PRs must target that same milestone branch. Add user-visible changes to the version section as work is completed; move existing Unreleased entries only when they belong to the milestone.
 
@@ -12,7 +12,7 @@ Before the milestone PR is merged, move deferred or unfinished issues to another
 
 ## Review and delivery
 
-Use a dedicated branch and worktree when practical, keeping the primary checkout on the default branch. Preserve unrelated work. Review the diff, run checks appropriate to the change, commit only related changes, and report failures and limitations in the PR. Do not merge into the default branch without explicit authorization. Stable CI checks should be made required when suitable checks exist.
+Use a dedicated branch and worktree when practical, keeping the primary checkout on the default branch. Preserve unrelated work. Review the diff, run checks appropriate to the change, commit only related changes, and report failures and limitations in the PR. A behavior-neutral maintenance PR may target and be merged into the default branch once finished and reviewed; application and behavior-changing PRs go through the milestone branch. Do not push commits directly to the default branch. Stable CI checks should be made required when suitable checks exist.
 
 ## Branch cleanup after merging
 
