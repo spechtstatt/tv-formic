@@ -8,6 +8,12 @@ import time
 from .playback import PlaybackStatus, Player
 
 _LOG = logging.getLogger(__name__)
+_RETRYABLE_UNKNOWN = {'player_not_detected', 'video_not_ready', 'video_not_advancing',
+                      'browser_unresponsive'}
+_VISIBLE_ERRORS = _RETRYABLE_UNKNOWN | {
+    'unsupported_source', 'browser_control_unavailable', 'browser_media_error',
+    'play_action_required', 'invalid_source',
+}
 
 
 class Controller:
@@ -96,7 +102,11 @@ class Controller:
                     self._set_channel_state(self.playing_index, mapped, observed=state in {
                         'playing', 'loading', 'unavailable'
                     })
-            if state == 'unavailable' and self._playback.error != 'unsupported_source':
+            retryable = (state == 'unavailable' or
+                         (state == 'unknown' and self._playback.error in _RETRYABLE_UNKNOWN))
+            engine = self.config.channels[self.playing_index].source.get('engine')
+            automatic_retry = retryable and engine != 'browser'
+            if automatic_retry and self._playback.error != 'unsupported_source':
                 if self._automatic_retries < self._retry_limit:
                     if self._retry_due is None:
                         delay = self._retry_base * (2 ** self._automatic_retries)
@@ -149,7 +159,12 @@ class Controller:
             elif action == 'confirm':
                 if self.view == 'menu':
                     self._play_selected()
-                elif self.playing_index is not None and self._playback.state == 'unavailable':
+                elif (self.playing_index is not None and
+                      (self._playback.state == 'unavailable' or
+                       (self._playback.state == 'unsupported' and
+                        self._playback.error == 'browser_control_unavailable') or
+                       (self._playback.state == 'unknown' and
+                        self._playback.error in _RETRYABLE_UNKNOWN))):
                     if now - self._last_retry_at >= self._manual_retry_interval:
                         self._last_retry_at = now
                         self._retry_due = None
@@ -185,7 +200,8 @@ class Controller:
             return {
                 'mode': self.mode,
                 'playback_state': self._playback.state,
-                'playback_error': self._playback.error if self._playback.error == 'unsupported_source' else None,
+                'playback_error': (self._playback.error
+                                   if self._playback.error in _VISIBLE_ERRORS else None),
                 'language': self.config.language,
                 'channels': [
                     {'id': channel.id, 'name': channel.name, 'icon': channel.icon,
@@ -202,6 +218,9 @@ class Controller:
         """Stop only the player owned by this controller."""
         with self._lock:
             self._stop()
+            shutdown = getattr(self.player, 'shutdown', None)
+            if shutdown:
+                shutdown()
             self.playing_index = None
             self._playback = PlaybackStatus("stopped")
 

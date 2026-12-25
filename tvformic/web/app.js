@@ -20,6 +20,10 @@
     help_playing: 'Home Return to channels · Back',
     help_unavailable: 'Enter Retry · Home Return to channels',
     help_unsupported: 'Home Return to channels',
+    manual: 'Confirm playback in the player', browser_unavailable: 'Firefox is not ready',
+    help_manual: 'Select Play or press Space · Home Return to channels',
+    help_unknown: 'Enter Retry · Home Return to channels',
+    help_browser: 'Home Return to channels',
   };
   let state = null;
   let pendingCount = 0;
@@ -51,14 +55,20 @@
 
     if (playing) {
       const channel = channels[selected];
-      els.playerLabel.textContent = state.playback_state === 'unsupported' ? strings.unsupported
+      els.playerLabel.textContent = state.playback_error === 'browser_control_unavailable' ? strings.browser_unavailable
+        : state.playback_state === 'unsupported' ? strings.unsupported
+        : state.playback_state === 'manual' ? strings.manual
+        : state.playback_state === 'unknown' ? strings.unknown
         : channel?.status === 'loading' ? strings.loading
         : channel?.status === 'unavailable' ? strings.unavailable
         : state.mode === 'simulation' ? strings.playing : strings.direct_playing;
       els.playerName.textContent = channel?.name || '';
       els.simulated.hidden = state.mode !== 'simulation';
       els.simulated.textContent = strings.simulated;
-      els.playerHelp.textContent = state.playback_state === 'unsupported' ? strings.help_unsupported
+      els.playerHelp.textContent = state.playback_error === 'browser_control_unavailable' ? strings.help_browser
+        : state.playback_state === 'unsupported' ? strings.help_unsupported
+        : state.playback_state === 'manual' ? strings.help_manual
+        : state.playback_state === 'unknown' ? strings.help_unknown
         : channel?.status === 'unavailable' ? strings.help_unavailable : strings.help_playing;
       return;
     }

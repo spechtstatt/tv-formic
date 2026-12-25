@@ -70,6 +70,7 @@ Phases may overlap: ORF is a priority rather than an integration deferred until 
 | ORF automatic playback, channel switching and unattended recovery | Not yet reliable or tested |
 | Dashboard channel status, stale expiry, bounded retries and Home action | Implemented with automated player-state tests; real-provider recovery remains unverified |
 | Last selected channel after app restart | Menu selection is restored; playback does not start automatically |
+| ORF dashboard-to-Firefox adapter | Implemented behind the playback interface; live Futro integration check is pending |
 | Other candidate channels and source alternatives | Not yet validated by this project |
 | MPV VA-API decode of an unprotected H.264 test file | Confirmed with a temporarily extracted Intel driver; not installed system-wide |
 | Firefox hardware decoding, HDMI audio and real TV control | Not yet confirmed |

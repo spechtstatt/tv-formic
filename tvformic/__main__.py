@@ -20,10 +20,14 @@ def main(argv=None):
     parser.add_argument('--port', type=int, default=8765, help='local HTTP port (default: 8765, 0 selects a free port)')
     parser.add_argument('--open', action='store_true', help='open the local dashboard in the default browser')
     parser.add_argument('--mode', choices=('simulation', 'direct'), default='simulation',
-                        help='simulation (default) or MPV direct-stream playback')
+                        help='simulation (default) or Linux MPV/Firefox playback')
+    parser.add_argument('--marionette-port', type=int, default=2828,
+                        help='Firefox Marionette port for official browser providers')
     args = parser.parse_args(argv)
     if not 0 <= args.port <= 65535:
         parser.error('port must be between 0 and 65535')
+    if not 1 <= args.marionette_port <= 65535:
+        parser.error('marionette port must be between 1 and 65535')
     try:
         config = load_config(args.config)
         if args.mode == 'direct':
@@ -33,13 +37,16 @@ def main(argv=None):
         else:
             player = SimulatedPlayer()
         controller = Controller(config, player, mode=args.mode, state_store=StateStore())
-        if args.mode == 'direct':
-            player.set_action_handler(controller.player_action)
         server = make_server(controller, args.port, args.config.resolve().parent / 'icons')
     except (OSError, ValueError) as exc:
         print(f'Could not start tv-formic: {exc}', file=sys.stderr)
         return 1
     url = f'http://127.0.0.1:{server.server_port}/'
+    if args.mode == 'direct':
+        from .browser import FirefoxPlayer
+        player.add_player('browser', FirefoxPlayer(
+            dashboard_url=url, marionette_port=args.marionette_port))
+        player.set_action_handler(controller.player_action)
     print(f'tv-formic {args.mode}: {url} (Ctrl+C to stop)', flush=True)
     if args.open:
         webbrowser.open(url)

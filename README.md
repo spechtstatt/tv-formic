@@ -1,6 +1,6 @@
 # tv-formic
 
-A small, accessible television interface for Linux. Development defaults to an **offline simulation**; an opt-in experimental mode can play configured direct streams with MPV. Browser-provider integration and automatic startup are not yet implemented. The [system specification](docs/SPECIFICATION.md) describes the longer-term goal.
+A small, accessible television interface for Linux. Development defaults to an **offline simulation**; an opt-in mode can play configured MPV streams and official browser-provider pages. The [system specification](docs/SPECIFICATION.md) describes the longer-term goal.
 
 ## Get the prototype
 
@@ -37,7 +37,7 @@ Open the printed address, normally `http://127.0.0.1:8765/`. Alternatively use `
 
 The server listens only on the local loopback interface and is a development tool, not an authenticated remote administration service. Don't expose it to other devices or the internet. The default mode does not start MPV or a browser provider. The app remembers the last selected channel ID in `$XDG_STATE_HOME/tv-formic/state.json` (or `~/.local/state/tv-formic/state.json`) and restores its menu selection on restart; it does not automatically start that channel. No provider credentials or playback status are persisted.
 
-Use arrow keys to navigate the menu, Enter to select or retry, Page Up/Down to change channels, and Home, Escape or M to return to the menu. Channel status begins as unknown, changes only from observed playback, and expires back to unknown after five minutes. A confirmed unavailable source is retried automatically at most twice with a one-second then two-second delay; Enter requests a manual retry, and Home stops playback and returns to the dashboard. The screen clearly identifies simulated playback. Some keys need focus in the browser window.
+Use arrow keys to navigate the menu, Enter to select or retry, Page Up/Down to change channels, and Home, Escape or M to return to the menu. Channel status begins as unknown, changes only from observed playback, and expires back to unknown after five minutes. Confirmed non-browser playback failures are retried automatically at most twice with a one-second then two-second delay. Browser pages are not reloaded automatically, to avoid repeating ads; Enter requests a manual retry. Home stops playback and returns to the dashboard. The screen clearly identifies simulated playback. Some keys need focus in the browser window.
 
 ## Test direct streams with MPV (Linux)
 
@@ -49,7 +49,14 @@ python3 -m tvformic --mode direct
 
 Open the printed local address in the same graphical session and select France 24 Français or 3sat. While MPV has focus, Page Up/Down changes channel; Home, Escape or M stops the player and returns to the dashboard. MPV and the dashboard run as the current user. Direct mode has been developed on Linux and depends on a working graphical and audio session; it is not an authenticated remote administration interface.
 
-ORF and other `browser` sources are **not implemented in direct mode** and are explicitly shown as unsupported rather than being presented as live. The source URLs were discovered during an experiment and can change, fail or require provider permission. Simulation remains the default and does not access these URLs. Playback availability, actual audio, hardware decoding and recovery can vary by machine, programme and network. Errors are reported generically in the UI and in local diagnostics; source URLs are not intentionally logged.
+ORF browser sources use the official provider page in a second tab of the **already running, authorized Firefox profile**. To enable them, Firefox must be launched at session startup with Marionette, for example:
+
+```sh
+firefox --no-remote --marionette --profile /path/to/authorized/firefox-profile \
+  --kiosk http://127.0.0.1:8765/
+```
+
+Install `geckodriver` and keep it available on `PATH`. Start tv-formic in the same X11 session with `python3 -m tvformic --mode direct`; use the actual local URL printed by the server. Firefox must be started with `--marionette` before selecting an ORF channel, and the dashboard must be open in that Firefox window. tv-formic attaches geckodriver to Firefox on the loopback interface, opens and closes only its own provider tab, and leaves Firefox running. While that tab is active, Home, Escape, M and Page Up/Down are captured as tv-formic actions. If ORF blocks autoplay, use the provider's Play control or focus the player and press Space; the app reports that user action is needed and does not bypass the prompt, ads, Widevine, sign-in or geographic restrictions. Browser playback needs a local X11 display for those remote keys. Simulation remains the default and does not access configured URLs. Playback availability, audio, hardware decoding and recovery can vary by machine, programme and network. Errors are reported generically in the UI and local diagnostics; source URLs are not intentionally logged.
 
 ## Configuration and translation
 
