@@ -6,6 +6,7 @@
 
 - Added optional local dashboard thumbnails and smaller channel symbols, retaining compatibility with existing channel icons.
 - Added original, configurable name cards to the dashboard and loading view, replacing the supplied example artwork.
+- Display channel thumbnails as larger dashboard tiles without repeating the channel name beside them.
 
 - Added an opt-in MPV playback mode for configured direct streams; the offline simulator remains the default.
 - Added a simple dashboard failure state: channels are presumed available, confirmed playback failures dim the channel for one hour, and the cooldown survives application restarts. No routine channel probing is run.

@@ -125,14 +125,14 @@ h1 {
   align-content:start
 }
 .channel {
-  min-height:145px;
+  aspect-ratio:16 / 9;
+  min-width:0;
   border:2px solid #2a384c;
   border-radius:18px;
   background:linear-gradient(145deg,#17263a,#111d2e);
-  padding:20px;
+  padding:5px;
   display:flex;
   align-items:center;
-  gap:18px;
   position:relative;
   transition:border-color .15s,background .15s,transform .15s
 }
@@ -151,9 +151,10 @@ h1 {
 }
 .channel-icon {
   position:relative;
-  flex:0 0 70px;
-  height:70px;
-  border-radius:15px;
+  flex:1 1 auto;
+  width:100%;
+  height:100%;
+  border-radius:11px;
   display:grid;
   place-items:center;
   background:#24364b;
@@ -168,8 +169,7 @@ h1 {
   object-fit:cover
 }
 .channel-icon.has-thumbnail {
-  flex-basis:108px;
-  height:70px
+  flex-basis:auto
 }
 .custom-art {
   position:relative;
@@ -205,7 +205,7 @@ h1 {
 .custom-art-label {
   z-index:1;
   padding:0 12%;
-  font-size:clamp(13px,1.3vw,19px);
+  font-size:clamp(24px,3vw,42px);
   line-height:1.12;
   font-weight:800;
   letter-spacing:.02em;
@@ -224,32 +224,20 @@ h1 {
   background:#fff;
   box-shadow:0 1px 5px #0008
 }
-.channel-info {
-  min-width:0
-}
-.channel-name {
-  font-size:clamp(19px,2vw,25px);
-  font-weight:750;
-  line-height:1.15;
-  overflow-wrap:anywhere
-}
 .channel-status {
-  font-size:14px;
-  color:var(--muted);
-  margin-top:9px
+  position:absolute;
+  left:50%;
+  bottom:14px;
+  transform:translateX(-50%);
+  padding:6px 12px;
+  border-radius:8px;
+  background:#10141de8;
+  font-size:16px;
+  font-weight:700;
+  white-space:nowrap
 }
 .channel-status.unavailable {
   color:var(--amber)
-}
-.selected-tag {
-  position:absolute;
-  top:12px;
-  right:13px;
-  font-size:10px;
-  font-weight:800;
-  letter-spacing:.12em;
-  color:var(--accent);
-  text-transform:uppercase
 }
 .help {
   border-top:1px solid var(--line);
@@ -388,13 +376,12 @@ h1 {
     gap:11px
   }
   .channel {
-    min-height:104px;
-    padding:14px
+    padding:5px
   }
   .channel-icon {
-    flex-basis:58px;
-    height:58px;
-    border-radius:12px
+    flex-basis:auto;
+    height:100%;
+    border-radius:11px
   }
   .heading {
     margin-bottom:20px

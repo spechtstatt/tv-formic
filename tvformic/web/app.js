@@ -106,6 +106,8 @@
         + (channel.status === 'unavailable' ? ' unavailable' : '');
       card.setAttribute('role', 'option');
       card.setAttribute('aria-selected', String(index === selected));
+      card.setAttribute('aria-label', (channel.name || '') +
+        (channel.status === 'unavailable' ? ' — ' + strings.unavailable : ''));
       const icon = document.createElement('div');
       icon.className = 'channel-icon';
       icon.append(customArtwork(channel));
@@ -127,11 +129,6 @@
         symbol.onerror = () => symbol.remove();
         icon.append(symbol);
       }
-      const info = document.createElement('div');
-      info.className = 'channel-info';
-      const name = document.createElement('div');
-      name.className = 'channel-name';
-      name.textContent = channel.name || '';
       const status = document.createElement('div');
       status.className = 'channel-status';
       const key = String(channel.status || '').toLowerCase();
@@ -141,15 +138,7 @@
       } else {
         status.hidden = true;
       }
-      info.append(name, status);
-      card.append(icon, info);
-      if (index === selected) {
-        const tag = document.createElement('span');
-        tag.className = 'selected-tag';
-        tag.textContent = '●';
-        tag.setAttribute('aria-hidden', 'true');
-        card.append(tag);
-      }
+      card.append(icon, status);
       els.list.append(card);
     });
     els.notice.hidden = !state.message;
