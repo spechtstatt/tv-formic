@@ -1,7 +1,8 @@
-"""Run the simulated TV dashboard on the local machine."""
+"""Run the TV dashboard in simulation or direct-stream mode."""
 from __future__ import annotations
 
 import argparse
+import signal
 from pathlib import Path
 import sys
 import webbrowser
@@ -13,30 +14,46 @@ from .server import make_server
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description='tv-formic local dashboard (simulated playback only)')
+    parser = argparse.ArgumentParser(description='tv-formic local dashboard')
     parser.add_argument('--config', type=Path, default=Path(__file__).resolve().parent.parent / 'config/channels.json')
     parser.add_argument('--port', type=int, default=8765, help='local HTTP port (default: 8765, 0 selects a free port)')
     parser.add_argument('--open', action='store_true', help='open the local dashboard in the default browser')
+    parser.add_argument('--mode', choices=('simulation', 'direct'), default='simulation',
+                        help='simulation (default) or MPV direct-stream playback')
     args = parser.parse_args(argv)
     if not 0 <= args.port <= 65535:
         parser.error('port must be between 0 and 65535')
     try:
         config = load_config(args.config)
-        controller = Controller(config, SimulatedPlayer())
+        if args.mode == 'direct':
+            from .mpv import MPVPlayer
+            from .routing import DirectPlayerRouter
+            player = DirectPlayerRouter(MPVPlayer())
+        else:
+            player = SimulatedPlayer()
+        controller = Controller(config, player, mode=args.mode)
+        if args.mode == 'direct':
+            player.set_action_handler(controller.player_action)
         server = make_server(controller, args.port, args.config.resolve().parent / 'icons')
     except (OSError, ValueError) as exc:
         print(f'Could not start tv-formic: {exc}', file=sys.stderr)
         return 1
     url = f'http://127.0.0.1:{server.server_port}/'
-    print(f'tv-formic simulation: {url} (Ctrl+C to stop)', flush=True)
+    print(f'tv-formic {args.mode}: {url} (Ctrl+C to stop)', flush=True)
     if args.open:
         webbrowser.open(url)
+    def stop_on_signal(_signum, _frame):
+        raise KeyboardInterrupt
+
+    previous_handler = signal.signal(signal.SIGTERM, stop_on_signal)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        controller.shutdown()
         server.server_close()
+        signal.signal(signal.SIGTERM, previous_handler)
     return 0
 
 

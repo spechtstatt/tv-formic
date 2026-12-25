@@ -12,10 +12,13 @@
   const defaults = {
     title: 'Channels', playing: 'Playing', available: 'Available',
     unavailable: 'Unavailable', unknown: 'Status unknown', loading: 'Connecting…',
-    simulated: 'Playback is simulated', connected: 'Connected', disconnected: 'Disconnected',
+    simulated: 'Playback is simulated', direct_mode: 'TV mode · direct sources',
+    direct_playing: 'Playing', direct_available: 'Available', unsupported: 'This source is not supported yet',
+    connected: 'Connected', disconnected: 'Disconnected',
     help_menu: '↑ ↓ Select · Enter Tune in · M Menu',
     help_playing: 'Home Return to channels · Back',
     help_unavailable: 'Enter Retry · Home Return to channels',
+    help_unsupported: 'Home Return to channels',
   };
   let state = null;
   let pendingCount = 0;
@@ -47,17 +50,20 @@
 
     if (playing) {
       const channel = channels[selected];
-      els.playerLabel.textContent = channel?.status === 'loading' ? strings.loading
-        : channel?.status === 'unavailable' ? strings.unavailable : strings.playing;
+      els.playerLabel.textContent = state.playback_state === 'unsupported' ? strings.unsupported
+        : channel?.status === 'loading' ? strings.loading
+        : channel?.status === 'unavailable' ? strings.unavailable
+        : state.mode === 'simulation' ? strings.playing : strings.direct_playing;
       els.playerName.textContent = channel?.name || '';
+      els.simulated.hidden = state.mode !== 'simulation';
       els.simulated.textContent = strings.simulated;
-      els.playerHelp.textContent = channel?.status === 'unavailable'
-        ? strings.help_unavailable : strings.help_playing;
+      els.playerHelp.textContent = state.playback_state === 'unsupported' ? strings.help_unsupported
+        : channel?.status === 'unavailable' ? strings.help_unavailable : strings.help_playing;
       return;
     }
 
     els.title.textContent = strings.title;
-    els.eyebrow.textContent = strings.simulated;
+    els.eyebrow.textContent = state.mode === 'simulation' ? strings.simulated : strings.direct_mode;
     els.counter.textContent = channels.length ? `${Math.max(0, selected + 1)} / ${channels.length}` : '';
     els.help.textContent = strings.help_menu;
     els.list.replaceChildren();
@@ -85,7 +91,7 @@
       const status = document.createElement('div');
       status.className = 'channel-status';
       const key = String(channel.status || '').toLowerCase();
-      status.textContent = key === 'available' ? strings.available
+      status.textContent = key === 'available' ? (state.mode === 'simulation' ? strings.available : strings.direct_available)
         : key === 'unavailable' ? strings.unavailable
         : key === 'loading' ? strings.loading : strings.unknown;
       status.classList.add(key === 'available' ? 'available' : key === 'unavailable' ? 'unavailable' : 'unknown');
