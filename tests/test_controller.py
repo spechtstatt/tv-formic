@@ -28,6 +28,7 @@ class ControllerTests(unittest.TestCase):
         state = self.controller.action('home')
         self.assertEqual(state['view'], 'menu')
         self.assertEqual(self.player.status().state, 'stopped')
+        self.assertEqual(state['playback_state'], 'stopped')
 
     def test_grid_navigation_moves_between_visual_rows(self):
         channels = self.channels + [SimpleNamespace(id='c', name='C', icon=None, source={}),

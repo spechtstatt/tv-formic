@@ -1,19 +1,19 @@
 # tv-formic
 
-A small, accessible television interface for Linux. The first development slice is a **simulation**: it displays channel names and interaction states, but does not play live streams or check real channel availability. The [system specification](docs/SPECIFICATION.md) describes the longer-term goal.
+A small, accessible television interface for Linux. Development defaults to an **offline simulation**; an opt-in experimental mode can play configured direct streams with MPV. Browser-provider integration and automatic startup are not yet implemented. The [system specification](docs/SPECIFICATION.md) describes the longer-term goal.
 
 ## Get the prototype
 
-The simulator is currently in [PR #15](https://github.com/spechtstatt/tv-formic/pull/15), targeting the `v0.1.0` milestone branch; it is not yet on `main`. To try the PR from a fresh clone while it is under review:
+The current prototype is being developed in the [v0.1.1 milestone](https://github.com/spechtstatt/tv-formic/pull/16), which is not yet merged into `main`. To try the milestone from a fresh clone:
 
 ```sh
 git clone https://github.com/spechtstatt/tv-formic.git
 cd tv-formic
-git fetch origin pull/15/head:try-simulator
-git switch try-simulator
+git fetch origin pull/16/head:try-milestone
+git switch try-milestone
 ```
 
-GitHub access requires an account with repository access if the repository is private. Once the prototype is merged, check out the branch containing it instead of the PR head. Running `git switch main` only gives you the prototype after the milestone itself reaches `main`.
+GitHub access requires an account with repository access if the repository is private. While a change is still in a separate PR, check out that PR's head to try it; the milestone contains the change only after its PR is merged. Once the milestone reaches `main`, use the default branch instead.
 
 ## Run the simulated dashboard
 
@@ -35,15 +35,27 @@ Use the same Python executable with `--version` to check that it is at least 3.1
 
 Open the printed address, normally `http://127.0.0.1:8765/`. Alternatively use `python3 -m tvformic --open` to ask the operating system to open a browser. Use `--port 0` to choose an available port and `--config /path/to/channels.json` to load a different configuration. Stop the server with Ctrl+C in the terminal.
 
-The server listens only on the local loopback interface and is a development tool, not an authenticated remote administration service. Don't expose it to other devices or the internet. Real MPV and browser playback, audio, unattended startup, live availability checks and state persistence are not yet implemented.
+The server listens only on the local loopback interface and is a development tool, not an authenticated remote administration service. Don't expose it to other devices or the internet. The default mode does not start MPV or a browser provider. Browser-based provider playback, unattended startup, comprehensive live availability checks and state persistence are not yet implemented.
 
 Use arrow keys to navigate the menu, Enter to select or retry, Page Up/Down to change channels, and Home, Escape or M to return to the menu. The screen clearly identifies simulated playback. Some keys need focus in the browser window.
+
+## Test direct streams with MPV (Linux)
+
+The optional direct mode starts a separate full-screen MPV window for configured `mpv` sources. Install MPV and run the command inside the authorized graphical session, or from an SSH session configured to access that session's display and audio. For example:
+
+```sh
+python3 -m tvformic --mode direct
+```
+
+Open the printed local address in the same graphical session and select France 24 Français or 3sat. While MPV has focus, Page Up/Down changes channel; Home, Escape or M stops the player and returns to the dashboard. MPV and the dashboard run as the current user. Direct mode has been developed on Linux and depends on a working graphical and audio session; it is not an authenticated remote administration interface.
+
+ORF and other `browser` sources are **not implemented in direct mode** and are explicitly shown as unsupported rather than being presented as live. The source URLs were discovered during an experiment and can change, fail or require provider permission. Simulation remains the default and does not access these URLs. Playback availability, actual audio, hardware decoding and recovery can vary by machine, programme and network. Errors are reported generically in the UI and in local diagnostics; source URLs are not intentionally logged.
 
 ## Configuration and translation
 
 Edit a copy of [config/channels.json](config/channels.json) and pass it with `--config`. `language` is `fr` or `de`; missing or unsupported values fall back to French, with a warning for unsupported values. Interface strings are in [tvformic/i18n.py](tvformic/i18n.py); channel names and provider pages are not translated automatically. Restart the server after changing the file.
 
-Each entry has a stable `id`, a `name`, an optional local `icon` (such as `icons/orf1.png`, relative to the configuration file; PNG, JPEG and WebP files under its `icons` directory only; initials are used as fallback) and a `source`. The included source URLs are metadata from the Futro experiment and are **not opened in simulation mode**. They may change or require provider permission. Do not put credentials in configuration or source control. For a simulated unavailable channel use, for example:
+Each entry has a stable `id`, a `name`, an optional local `icon` (such as `icons/orf1.png`, relative to the configuration file; PNG, JPEG and WebP files under its `icons` directory only; initials are used as fallback) and a `source`. The included source URLs are metadata from the Futro experiment and are **not opened in simulation mode**. They may change or require provider permission. Do not put credentials or access tokens in configuration or source control: MPV receives configured URLs as process arguments, which may be visible to local users. For a simulated unavailable channel use, for example:
 
 ```json
 {"id": "test", "name": "Test", "icon": null,
