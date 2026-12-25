@@ -10,7 +10,8 @@
   --muted:#a9b5c7;
   --line:#253348;
   --accent:#65e0ba;
-  --amber:#f6bf66
+  --amber:#f6bf66;
+  --page-padding:clamp(16px,3vw,44px)
 }
 * {
   box-sizing:border-box
@@ -33,13 +34,13 @@ html,body {
 }
 body {
   min-height:100vh;
-  padding:clamp(16px,3vw,44px);
+  padding:var(--page-padding);
   display:grid;
   place-items:center
 }
 .app {
   width:min(1380px,100%);
-  min-height:min(810px,calc(100vh - 40px));
+  min-height:min(810px,calc(100vh - 2 * var(--page-padding)));
   border:1px solid #29364a;
   border-radius:26px;
   background:linear-gradient(145deg,rgba(18,30,47,.97),rgba(9,17,29,.98));
@@ -250,6 +251,23 @@ h1 {
   background:#fff;
   box-shadow:0 1px 5px #0008
 }
+.channel-number {
+  position:absolute;
+  top:12px;
+  left:12px;
+  min-width:36px;
+  height:36px;
+  padding:0 8px;
+  display:grid;
+  place-items:center;
+  border-radius:9px;
+  background:#101a28e8;
+  color:#fff;
+  font-size:20px;
+  font-weight:800;
+  line-height:1;
+  font-variant-numeric:tabular-nums
+}
 .channel-status {
   position:absolute;
   left:50%;
@@ -280,7 +298,7 @@ h1 {
 }
 .player {
   flex:1;
-  min-height:590px;
+  min-height:0;
   display:flex;
   flex-direction:column;
   align-items:center;
@@ -378,9 +396,6 @@ h1 {
   .channel-list {
     grid-template-columns:repeat(2,minmax(0,1fr))
   }
-  .app {
-    min-height:calc(100vh - 32px)
-  }
 }
 @media(max-width:560px) {
   body {
@@ -411,9 +426,6 @@ h1 {
   }
   .heading {
     margin-bottom:20px
-  }
-  .player {
-    min-height:calc(100vh - 64px)
   }
   .player-footer {
     bottom:22px

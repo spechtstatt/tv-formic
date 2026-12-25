@@ -282,7 +282,9 @@ class X11RemoteKeys:
     """Grab Home/back/menu/channel keys while Firefox owns the display."""
 
     _ACTIONS = {'Home': 'home', 'Escape': 'back', 'm': 'menu',
-                'Page_Up': 'channel_up', 'Page_Down': 'channel_down'}
+                'Page_Up': 'channel_up', 'Page_Down': 'channel_down',
+                **{str(i): f'digit_{i}' for i in range(10)},
+                **{f'KP_{i}': f'digit_{i}' for i in range(10)}}
 
     def __init__(self, display=None):
         self.display_name = display or os.environ.get('DISPLAY')

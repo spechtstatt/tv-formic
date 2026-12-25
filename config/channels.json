@@ -12,7 +12,8 @@
       "thumbnail": null,
       "symbol": null,
       "tile_style": "red",
-      "tile_label": "ORF 1"
+      "tile_label": "ORF 1",
+      "number": 1
     },
     {
       "id": "orf2",
@@ -25,7 +26,8 @@
       "thumbnail": null,
       "symbol": null,
       "tile_style": "red",
-      "tile_label": "ORF 2"
+      "tile_label": "ORF 2",
+      "number": 2
     },
     {
       "id": "france24",
@@ -39,7 +41,8 @@
       "symbol": null,
       "tile_style": "blue",
       "tile_title": "France 24",
-      "tile_subtitle": "Français"
+      "tile_subtitle": "Français",
+      "number": 3
     },
     {
       "id": "3sat",
@@ -52,7 +55,8 @@
       "thumbnail": null,
       "symbol": null,
       "tile_style": "dark",
-      "tile_label": "3sat"
+      "tile_label": "3sat",
+      "number": 4
     }
   ]
 }

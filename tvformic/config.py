@@ -21,6 +21,7 @@ class Channel:
     tile_label: str | None = None
     tile_title: str | None = None
     tile_subtitle: str | None = None
+    number: int | None = None
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,9 @@ def _parse_channel(value: Any, index: int) -> Channel:
         raise ValueError(f"{prefix} must be an object")
     channel_id = _nonempty_string(value.get("id"), f"{prefix}.id")
     name = _nonempty_string(value.get("name"), f"{prefix}.name")
+    number = value.get('number')
+    if number is not None and (isinstance(number, bool) or not isinstance(number, int) or not 1 <= number <= 999):
+        raise ValueError(f'{prefix}.number must be an integer from 1 to 999')
     images = {}
     for field in ("icon", "thumbnail", "symbol"):
         path = value.get(field)
@@ -87,7 +91,7 @@ def _parse_channel(value: Any, index: int) -> Channel:
         parsed_source["simulate"] = simulate
     return Channel(channel_id, name, images['icon'], parsed_source,
                    images['thumbnail'], images['symbol'], tile_style,
-                   text_fields['tile_label'], text_fields['tile_title'], text_fields['tile_subtitle'])
+                   text_fields['tile_label'], text_fields['tile_title'], text_fields['tile_subtitle'], number)
 
 
 def load_config(path: str | Path) -> AppConfig:
@@ -115,4 +119,7 @@ def load_config(path: str | Path) -> AppConfig:
     ids = [channel.id for channel in channels]
     if len(ids) != len(set(ids)):
         raise ValueError("channel ids must be unique")
+    numbers = [channel.number for channel in channels if channel.number is not None]
+    if len(numbers) != len(set(numbers)):
+        raise ValueError('channel numbers must be unique')
     return AppConfig(language, channels)

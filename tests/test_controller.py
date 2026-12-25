@@ -47,6 +47,39 @@ class ControllerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.controller.action('not-an-action')
 
+    def test_number_selection_from_menu_playback_and_unknown_number(self):
+        channels = [SimpleNamespace(id='a', name='A', icon=None, number=1, source={}),
+                    SimpleNamespace(id='b', name='B', icon=None, number=2, source={})]
+        controller = Controller(SimpleNamespace(language='fr', channels=channels), self.player)
+        state = controller.action('digit_2')
+        self.assertEqual((state['selected_index'], state['view']), (1, 'playing'))
+        state = controller.action('digit_9')
+        self.assertEqual((state['selected_index'], state['view']), (1, 'playing'))
+        state = controller.action('digit_1')
+        self.assertEqual((state['selected_index'], state['view']), (0, 'playing'))
+        controller.shutdown()
+
+    def test_multi_digit_numbers_and_cancelled_prefix(self):
+        channels = [SimpleNamespace(id='a', name='A', icon=None, number=1, source={}),
+                    SimpleNamespace(id='b', name='B', icon=None, number=12, source={})]
+        controller = Controller(SimpleNamespace(language='fr', channels=channels), self.player)
+        state = controller.action('digit_1')
+        self.assertEqual(state['view'], 'menu')
+        state = controller.action('digit_2')
+        self.assertEqual((state['selected_index'], state['view']), (1, 'playing'))
+        controller.action('home')
+        controller.action('digit_1')
+        generation = controller._number_generation
+        controller._number_timeout('1', generation)
+        self.assertEqual((controller.snapshot()['selected_index'], controller.snapshot()['view']), (0, 'playing'))
+        controller.action('home')
+        controller.action('digit_1')
+        generation = controller._number_generation
+        controller.action('home')
+        controller._number_timeout('1', generation)
+        self.assertEqual(controller.snapshot()['view'], 'menu')
+        controller.shutdown()
+
     def test_unavailable_state_expires_to_presumed_available(self):
         controller = Controller(SimpleNamespace(language='fr', channels=self.channels),
                                 self.player, clock=lambda: self.now,
