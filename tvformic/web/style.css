@@ -213,16 +213,31 @@ h1 {
 .custom-art--red { background:linear-gradient(135deg,#7c1220,#bd2634) }
 .custom-art--blue { background:linear-gradient(135deg,#064e73,#087aa3) }
 .custom-art--dark { background:linear-gradient(135deg,#222b39,#374355) }
-.custom-art-label {
+.custom-art-text {
   z-index:1;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:.12em;
   padding:0 12%;
+  max-width:100%;
+  line-height:1.12
+}
+.custom-art-label {
   font-size:clamp(24px,3vw,42px);
   line-height:1.12;
   font-weight:800;
   letter-spacing:.02em;
   overflow-wrap:anywhere
 }
+.custom-art-subtitle {
+  font-size:clamp(15px,1.8vw,25px);
+  line-height:1.1;
+  font-weight:650;
+  overflow-wrap:anywhere
+}
 .player-art .custom-art-label { font-size:clamp(30px,4vw,48px) }
+.player-art .custom-art-subtitle { font-size:clamp(19px,2.4vw,30px) }
 .channel-icon .channel-symbol {
   position:absolute;
   right:3px;

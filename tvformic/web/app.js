@@ -33,8 +33,17 @@
     artwork.className = 'custom-art custom-art--' + (themes.includes(channel?.tile_style) ? channel.tile_style : 'slate');
     const label = document.createElement('span');
     label.className = 'custom-art-label';
-    label.textContent = channel?.tile_label || channel?.name || '?';
-    artwork.append(label);
+    label.textContent = channel?.tile_title || channel?.tile_label || channel?.name || '?';
+    const text = document.createElement('span');
+    text.className = 'custom-art-text';
+    text.append(label);
+    if (channel?.tile_subtitle) {
+      const subtitle = document.createElement('span');
+      subtitle.className = 'custom-art-subtitle';
+      subtitle.textContent = channel.tile_subtitle;
+      text.append(subtitle);
+    }
+    artwork.append(text);
     return artwork;
   }
 
@@ -68,7 +77,7 @@
       els.playerHelp.hidden = loading;
       els.playerA11y.textContent = loading ? `${channel?.name || ''} — ${strings.loading}` : '';
       if (loading) {
-        const artworkKey = JSON.stringify([channel?.id, channel?.symbol, channel?.thumbnail, channel?.icon, channel?.tile_style, channel?.tile_label]);
+        const artworkKey = JSON.stringify([channel?.id, channel?.symbol, channel?.thumbnail, channel?.icon, channel?.tile_style, channel?.tile_label, channel?.tile_title, channel?.tile_subtitle]);
         if (els.playerArt.dataset.key !== artworkKey) {
           els.playerArt.dataset.key = artworkKey;
           const candidates = [...new Set([channel?.symbol, channel?.thumbnail, channel?.icon].filter(Boolean))];
