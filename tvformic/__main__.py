@@ -11,6 +11,7 @@ from .config import load_config
 from .controller import Controller
 from .playback import SimulatedPlayer
 from .server import make_server
+from .state import StateStore
 
 
 def main(argv=None):
@@ -31,7 +32,7 @@ def main(argv=None):
             player = DirectPlayerRouter(MPVPlayer())
         else:
             player = SimulatedPlayer()
-        controller = Controller(config, player, mode=args.mode)
+        controller = Controller(config, player, mode=args.mode, state_store=StateStore())
         if args.mode == 'direct':
             player.set_action_handler(controller.player_action)
         server = make_server(controller, args.port, args.config.resolve().parent / 'icons')

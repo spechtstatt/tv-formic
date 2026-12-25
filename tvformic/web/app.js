@@ -12,6 +12,7 @@
   const defaults = {
     title: 'Channels', playing: 'Playing', available: 'Available',
     unavailable: 'Unavailable', unknown: 'Status unknown', loading: 'Connecting…',
+    stale: 'Status needs a refresh',
     simulated: 'Playback is simulated', direct_mode: 'TV mode · direct sources',
     direct_playing: 'Playing', direct_available: 'Available', unsupported: 'This source is not supported yet',
     connected: 'Connected', disconnected: 'Disconnected',
@@ -91,7 +92,8 @@
       const status = document.createElement('div');
       status.className = 'channel-status';
       const key = String(channel.status || '').toLowerCase();
-      status.textContent = key === 'available' ? (state.mode === 'simulation' ? strings.available : strings.direct_available)
+      status.textContent = channel.status_stale ? strings.stale
+        : key === 'available' ? (state.mode === 'simulation' ? strings.available : strings.direct_available)
         : key === 'unavailable' ? strings.unavailable
         : key === 'loading' ? strings.loading : strings.unknown;
       status.classList.add(key === 'available' ? 'available' : key === 'unavailable' ? 'unavailable' : 'unknown');

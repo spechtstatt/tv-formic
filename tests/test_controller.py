@@ -43,3 +43,56 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(self.controller.action('down')['selected_index'], 0)
         with self.assertRaises(ValueError):
             self.controller.action('not-an-action')
+
+    def test_unavailable_state_expires_to_stale_unknown(self):
+        controller = Controller(SimpleNamespace(language='fr', channels=self.channels),
+                                self.player, clock=lambda: self.now, status_ttl=5,
+                                retry_limit=0)
+        controller.action('right')
+        controller.action('confirm')
+        self.now = 2
+        failed = controller.snapshot()['channels'][1]
+        self.assertEqual(failed['status'], 'unavailable')
+        self.assertFalse(failed['status_stale'])
+        self.now = 8
+        stale = controller.snapshot()['channels'][1]
+        self.assertEqual(stale['status'], 'unknown')
+        self.assertTrue(stale['status_stale'])
+        self.assertIsNotNone(stale['status_checked_at'])
+
+    def test_retry_uses_bounded_exponential_backoff_and_home_stops(self):
+        class AlwaysFailPlayer:
+            def __init__(self):
+                self.retries = 0
+                self.current = 'stopped'
+                self.stops = 0
+            def play(self, _source): self.current = 'unavailable'
+            def stop(self):
+                self.stops += 1
+                self.current = 'stopped'
+            def status(self): return SimpleNamespace(state=self.current, error='timeout')
+            def retry(self): self.retries += 1
+
+        now = [0.0]
+        player = AlwaysFailPlayer()
+        controller = Controller(SimpleNamespace(language='fr', channels=self.channels), player,
+                                clock=lambda: now[0], retry_limit=2, retry_base=1)
+        controller.action('confirm')
+        self.assertEqual(controller.snapshot()['playback_state'], 'unavailable')
+        now[0] = 1
+        controller.snapshot()
+        self.assertEqual(player.retries, 1)
+        now[0] = 1.1
+        controller.snapshot()  # Schedule retry two after a two-second backoff.
+        now[0] = 3.09
+        controller.snapshot()
+        self.assertEqual(player.retries, 1)
+        now[0] = 3.1
+        controller.snapshot()
+        self.assertEqual(player.retries, 2)
+        now[0] = 10
+        controller.snapshot()
+        self.assertEqual(player.retries, 2)
+        self.assertEqual(controller.action('home')['view'], 'menu')
+        self.assertEqual(player.current, 'stopped')
+        self.assertGreaterEqual(player.stops, 1)
