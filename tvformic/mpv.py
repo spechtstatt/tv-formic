@@ -93,6 +93,9 @@ class MPVPlayer:
                     "PGUP script-message tvformic channel_up\n"
                     "PGDWN script-message tvformic channel_down\n"
                 )
+                for digit in range(10):
+                    config.write(f'{digit} script-message tvformic digit_{digit}\n')
+                    config.write(f'KP{digit} script-message tvformic digit_{digit}\n')
             os.chmod(input_conf, 0o600)
             argv = [
                 self._executable,
@@ -242,7 +245,7 @@ class MPVPlayer:
                     args = event.get("args")
                     if isinstance(args, list) and len(args) == 2 and args[0] == "tvformic":
                         action = args[1]
-                        if action in {"home", "back", "menu", "channel_up", "channel_down"}:
+                        if action in {"home", "back", "menu", "channel_up", "channel_down"} or action in {f'digit_{i}' for i in range(10)}:
                             actions.put(action)
                 if len(pending) > _MAX_IPC_LINE:
                     pending.clear()

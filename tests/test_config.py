@@ -70,6 +70,17 @@ class ConfigTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     load_config(self.write_config({"channels": [dict(channel, **{field: value})]}))
 
+    def test_channel_numbers_are_optional_unique_integers(self):
+        channel = {"id": "one", "name": "One", "number": 12,
+                   "source": {"engine": "simulated"}}
+        loaded = load_config(self.write_config({"channels": [channel]})).channels[0]
+        self.assertEqual(loaded.number, 12)
+        for value in (0, 1000, True, "1", -1):
+            with self.assertRaises(ValueError):
+                load_config(self.write_config({"channels": [dict(channel, number=value)]}))
+        with self.assertRaises(ValueError):
+            load_config(self.write_config({"channels": [channel, dict(channel, id="two")]}))
+
     def test_rejects_duplicate_ids_and_credentialed_urls(self):
         ch = {"id": "same", "name": "One", "icon": None,
               "source": {"engine": "mpv", "url": "https://example.test/live"}}

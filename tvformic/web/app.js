@@ -121,7 +121,7 @@
         + (channel.status === 'unavailable' ? ' unavailable' : '');
       card.setAttribute('role', 'option');
       card.setAttribute('aria-selected', String(index === selected));
-      card.setAttribute('aria-label', (channel.name || '') +
+      card.setAttribute('aria-label', (channel.number ? channel.number + ' — ' : '') + (channel.name || '') +
         (channel.status === 'unavailable' ? ' — ' + strings.unavailable : ''));
       const icon = document.createElement('div');
       icon.className = 'channel-icon';
@@ -143,6 +143,13 @@
         symbol.alt = '';
         symbol.onerror = () => symbol.remove();
         icon.append(symbol);
+      }
+      if (Number.isInteger(channel.number) && channel.number > 0) {
+        const number = document.createElement('span');
+        number.className = 'channel-number';
+        number.textContent = String(channel.number);
+        number.setAttribute('aria-hidden', 'true');
+        icon.append(number);
       }
       const status = document.createElement('div');
       status.className = 'channel-status';
@@ -201,7 +208,7 @@
     m: 'menu', M: 'menu', PageUp: 'channel_up', PageDown: 'channel_down',
   };
   window.addEventListener('keydown', event => {
-    const action = keys[event.key];
+    const action = /^[0-9]$/.test(event.key) ? 'digit_' + event.key : keys[event.key];
     if (!action || event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     send(action);

@@ -1,7 +1,7 @@
 """Shared, player-independent state for local television interaction."""
 from __future__ import annotations
 
-from threading import RLock
+from threading import RLock, Timer
 import logging
 import time
 
@@ -45,6 +45,9 @@ class Controller:
         self._failure_recorded = False
         self._restore_unavailable_states()
         self._lock = RLock()
+        self._number_digits = ''
+        self._number_timer = None
+        self._number_generation = 0
 
     def _restore_unavailable_states(self):
         if self.state_store is None:
@@ -233,12 +236,53 @@ class Controller:
         self.view = 'playing'
         self._refresh()
 
+    def _clear_number_input(self):
+        self._number_generation += 1
+        if self._number_timer is not None:
+            self._number_timer.cancel()
+        self._number_timer = None
+        self._number_digits = ''
+
+    def _select_number(self, number):
+        for index, channel in enumerate(self.config.channels):
+            if getattr(channel, 'number', None) == number:
+                self.selected_index = index
+                if self.view != 'playing' or self.playing_index != index:
+                    self._play_selected()
+                return
+
+    def _number_timeout(self, expected, generation):
+        with self._lock:
+            if self._number_digits != expected or self._number_generation != generation:
+                return
+            self._clear_number_input()
+            self._select_number(int(expected))
+
+    def _enter_digit(self, digit):
+        digits = self._number_digits + digit
+        numbers = [str(c.number) for c in self.config.channels
+                   if getattr(c, 'number', None) is not None]
+        matches = [number for number in numbers if number.startswith(digits)]
+        self._clear_number_input()
+        if not matches:
+            return
+        if digits in matches and not any(number != digits for number in matches):
+            self._select_number(int(digits))
+            return
+        self._number_digits = digits
+        self._number_timer = Timer(1.2, self._number_timeout, args=(digits, self._number_generation))
+        self._number_timer.daemon = True
+        self._number_timer.start()
+
     def action(self, action: str, columns: int = 1):
         with self._lock:
             self._refresh()
             self._expire_statuses()
             count = len(self.config.channels)
-            if action in ('up', 'down') and self.view == 'menu':
+            if action.startswith('digit_') and len(action) == 7 and action[-1] in '0123456789':
+                self._enter_digit(action[-1])
+            elif action in ('up', 'down') and self.view == 'menu':
+                self._clear_number_input()
                 columns = max(1, min(columns, count))
                 rows = (count + columns - 1) // columns
                 row, column = divmod(self.selected_index, columns)
@@ -246,17 +290,21 @@ class Controller:
                 self.selected_index = min(row * columns + column, count - 1)
                 self._persist_selection()
             elif action in ('left', 'right') and self.view == 'menu':
+                self._clear_number_input()
                 self.selected_index = (self.selected_index + (-1 if action == 'left' else 1)) % count
                 self._persist_selection()
             elif action == 'confirm':
+                self._clear_number_input()
                 if self.view == 'menu':
                     self._play_selected()
             elif action in ('channel_up', 'channel_down'):
+                self._clear_number_input()
                 self.selected_index = (self.selected_index + (1 if action == 'channel_up' else -1)) % count
                 self._persist_selection()
                 if self.view == 'playing':
                     self._play_selected()
             elif action in ('back', 'menu', 'home'):
+                self._clear_number_input()
                 self._return_to_dashboard()
             elif action not in ('up', 'down', 'left', 'right', 'confirm'):
                 raise ValueError('Unknown action')
@@ -274,6 +322,7 @@ class Controller:
                 'language': self.config.language,
                 'channels': [
                     {'id': channel.id, 'name': channel.name, 'icon': channel.icon,
+                     'number': getattr(channel, 'number', None),
                      'thumbnail': getattr(channel, 'thumbnail', None),
                      'symbol': getattr(channel, 'symbol', None),
                      'tile_style': getattr(channel, 'tile_style', 'slate'),
@@ -291,6 +340,7 @@ class Controller:
     def shutdown(self):
         """Stop only the player owned by this controller."""
         with self._lock:
+            self._clear_number_input()
             self._stop()
             shutdown = getattr(self.player, 'shutdown', None)
             if shutdown:
