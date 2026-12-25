@@ -56,8 +56,10 @@ class FirefoxSession:
         try:
             with self._opener(request, timeout=self.timeout) as response:
                 payload = response.read(2_000_000)
-        except (OSError, URLError, HTTPError, TimeoutError) as exc:
-            raise BrowserControlError('Firefox remote-control request failed') from exc
+        except HTTPError as exc:
+            raise BrowserControlError(f'Firefox remote-control {method} {path.split("?")[0]} returned HTTP {exc.code}') from exc
+        except (OSError, URLError, TimeoutError) as exc:
+            raise BrowserControlError(f'Firefox remote-control {method} {path.split("?")[0]} failed ({type(exc).__name__})') from exc
         try:
             result = json.loads(payload or b'{}')
         except (json.JSONDecodeError, UnicodeDecodeError) as exc:
