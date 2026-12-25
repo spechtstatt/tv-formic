@@ -7,6 +7,7 @@
     eyebrow: $('eyebrow'), counter: $('counter'), help: $('help'),
     notice: $('notice'), player: $('player'), playerLabel: $('player-label'),
     playerMark: $('player-mark'), playerArt: $('player-art'), playerName: $('player-name'), simulated: $('simulated'),
+    playerA11y: $('player-a11y'),
     playerHelp: $('player-help'), language: $('language'), connection: $('connection'),
   };
   const defaults = {
@@ -59,8 +60,13 @@
     if (playing) {
       const channel = channels[selected];
       const unavailable = channel?.status === 'unavailable' || state.playback_state === 'unavailable';
-      const loading = state.playback_state === 'loading' || channel?.status === 'loading';
+      const loading = !unavailable && (state.playback_state === 'loading' || channel?.status === 'loading');
       els.playerArt.hidden = !loading;
+      els.playerMark.hidden = loading;
+      els.playerLabel.hidden = loading;
+      els.playerName.hidden = loading;
+      els.playerHelp.hidden = loading;
+      els.playerA11y.textContent = loading ? `${channel?.name || ''} — ${strings.loading}` : '';
       if (loading) {
         const artworkKey = JSON.stringify([channel?.id, channel?.symbol, channel?.thumbnail, channel?.icon, channel?.tile_style, channel?.tile_label]);
         if (els.playerArt.dataset.key !== artworkKey) {
@@ -89,7 +95,7 @@
         : loading ? strings.loading
         : state.mode === 'simulation' ? strings.playing : strings.direct_playing;
       els.playerName.textContent = channel?.name || '';
-      els.simulated.hidden = state.mode !== 'simulation';
+      els.simulated.hidden = loading || state.mode !== 'simulation';
       els.simulated.textContent = strings.simulated;
       els.playerHelp.textContent = unavailable ? strings.help_unavailable : strings.help_playing;
       return;
