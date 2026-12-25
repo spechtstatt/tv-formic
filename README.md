@@ -66,6 +66,15 @@ Edit a copy of [config/channels.json](config/channels.json) and pass it with `--
 
 Each entry has a stable `id`, a `name`, an optional local `icon` (such as `icons/orf1.png`, relative to the configuration file; PNG, JPEG and WebP files under its `icons` directory only; initials are used as fallback) and a `source`. The included source URLs are metadata from the Futro experiment and are **not opened in simulation mode**. They may change or require provider permission. Do not put credentials or access tokens in configuration or source control: MPV receives configured URLs as process arguments, which may be visible to local users. For a simulated unavailable channel use, for example:
 
+Dashboard images are optional. Place PNG, JPEG or WebP files (up to 2 MB each) in an `icons` folder beside your configuration file, then set `thumbnail` to a larger image and `symbol` to a smaller logo, for example:
+
+```json
+"thumbnail": "icons/france24.jpg",
+"symbol": "icons/france24-logo.png"
+```
+
+The thumbnail is displayed on the channel tile with the symbol overlaid. Existing `icon` settings continue to work as the tile image when no thumbnail is configured. If no image can be loaded, the channel's initials are shown. Supply images you are authorized to use; the repository does not include broadcaster logos.
+
 ```json
 {"id": "test", "name": "Test", "icon": null,
  "source": {"engine": "simulated", "simulate": "unavailable"}}

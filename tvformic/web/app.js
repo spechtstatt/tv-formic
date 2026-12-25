@@ -81,12 +81,23 @@
       const icon = document.createElement('div');
       icon.className = 'channel-icon';
       icon.textContent = initials(channel.name);
-      if (channel.icon) {
+      const thumbnail = channel.thumbnail || channel.icon;
+      icon.classList.toggle('has-thumbnail', Boolean(channel.thumbnail));
+      if (thumbnail) {
         const image = document.createElement('img');
-        image.src = channel.icon;
+        image.className = 'channel-thumbnail';
+        image.src = thumbnail;
         image.alt = '';
-        image.onerror = () => { image.remove(); icon.textContent = initials(channel.name); };
+        image.onerror = () => { image.remove(); icon.prepend(document.createTextNode(initials(channel.name))); };
         icon.replaceChildren(image);
+      }
+      if (channel.symbol) {
+        const symbol = document.createElement('img');
+        symbol.className = 'channel-symbol';
+        symbol.src = channel.symbol;
+        symbol.alt = '';
+        symbol.onerror = () => symbol.remove();
+        icon.append(symbol);
       }
       const info = document.createElement('div');
       info.className = 'channel-info';
