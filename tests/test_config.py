@@ -20,9 +20,15 @@ class ConfigTests(unittest.TestCase):
         config = load_config(path)
         self.assertIsInstance(config, AppConfig)
         self.assertEqual(config.language, "fr")
-        self.assertEqual([c.id for c in config.channels], ["orf1", "orf2", "france24", "3sat"])
-        self.assertEqual([c.source["engine"] for c in config.channels], ["browser", "browser", "mpv", "mpv"])
+        self.assertEqual([c.id for c in config.channels], [
+            "orf1", "orf2", "france24", "3sat", "magenta-atv", "magenta-orf1"
+        ])
+        self.assertEqual([c.source["engine"] for c in config.channels], [
+            "browser", "browser", "mpv", "mpv", "browser", "browser"
+        ])
         self.assertEqual([c.source.get("channel") for c in config.channels[:2]], ["orf1", "orf2"])
+        self.assertEqual([c.number for c in config.channels[-2:]], [5, 6])
+        self.assertEqual([c.source["provider"] for c in config.channels[-2:]], ["magenta", "magenta"])
 
     def test_named_provider_source_and_stable_channel_ids_are_validated(self):
         channel = {"id": "orf1", "name": "ORF 1",

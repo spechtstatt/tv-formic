@@ -158,12 +158,29 @@ class MagentaMappingTests(unittest.TestCase):
                     "player_channel_number": 11,
                     "url": "https://example.invalid/stream",
                 }}},
+                {"channels": {"orf1": {
+                    "player_channel_number": 11, "experimental": "yes"
+                }}},
             )
             for payload in invalid_mappings:
                 with self.subTest(payload=payload):
                     config.write_text(json.dumps(payload), encoding="utf-8")
                     with self.assertRaises(MagentaMappingError):
                         MagentaProvider.from_json(config)
+
+    def test_experimental_player_mapping_is_loaded_and_marked_unverified(self):
+        mapping = Path(__file__).parents[1] / "config/magenta-channels.experimental.json"
+        provider = MagentaProvider.from_json(mapping)
+        self.assertEqual(
+            provider.resolve("magenta-atv").url,
+            "https://tv.magenta.at/player/live?channelNumber=13",
+        )
+        self.assertEqual(
+            provider.resolve("magenta-orf1").url,
+            "https://tv.magenta.at/player/live?channelNumber=11",
+        )
+        self.assertTrue(provider._channels["magenta-atv"].experimental)
+        self.assertTrue(provider._channels["magenta-orf1"].experimental)
 
     def test_empty_provider_json_is_safe_and_does_not_invent_defaults(self):
         with tempfile.TemporaryDirectory() as directory:

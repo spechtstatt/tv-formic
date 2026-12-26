@@ -59,6 +59,38 @@
       "tile_style": "dark",
       "tile_label": "3sat",
       "number": 4
+    },
+    {
+      "id": "magenta-atv",
+      "name": "ATV (Magenta)",
+      "icon": null,
+      "source": {
+        "engine": "browser",
+        "provider": "magenta",
+        "channel": "magenta-atv"
+      },
+      "thumbnail": null,
+      "symbol": null,
+      "tile_style": "blue",
+      "tile_title": "ATV",
+      "tile_subtitle": "Magenta · essai",
+      "number": 5
+    },
+    {
+      "id": "magenta-orf1",
+      "name": "ORF 1 (Magenta)",
+      "icon": null,
+      "source": {
+        "engine": "browser",
+        "provider": "magenta",
+        "channel": "magenta-orf1"
+      },
+      "thumbnail": null,
+      "symbol": null,
+      "tile_style": "dark",
+      "tile_title": "ORF 1",
+      "tile_subtitle": "Magenta · essai",
+      "number": 6
     }
   ]
 }
