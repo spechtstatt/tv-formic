@@ -117,6 +117,12 @@ h1 {
   margin:0;
   line-height:1.08
 }
+.mode-label {
+  margin:0 0 20px;
+  color:var(--accent);
+  font-size:14px;
+  font-weight:750
+}
 .counter {
   color:var(--muted);
   font-size:16px;

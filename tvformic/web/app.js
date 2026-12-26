@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const els = {
     content: $('content'), list: $('channel-list'), title: $('title'),
-    counter: $('counter'), help: $('help'),
+    counter: $('counter'), help: $('help'), modeLabel: $('mode-label'),
     notice: $('notice'), player: $('player'), playerLabel: $('player-label'),
     playerMark: $('player-mark'), playerArt: $('player-art'), playerName: $('player-name'), simulated: $('simulated'),
     playerA11y: $('player-a11y'),
@@ -111,6 +111,8 @@
     }
 
     els.title.textContent = strings.title;
+    els.modeLabel.hidden = state.mode !== 'simulation';
+    els.modeLabel.textContent = strings.simulated;
     els.counter.textContent = channels.length ? `${Math.max(0, selected + 1)} / ${channels.length}` : '';
     els.help.textContent = strings.help_menu;
     els.list.replaceChildren();
