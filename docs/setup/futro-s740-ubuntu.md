@@ -9,6 +9,7 @@ Make the initial playback and agent-operated test setup reproducible without ass
 ## What was installed and tested
 
 - Ubuntu with SSH access as normal user `ber`; Xorg, xinit, Openbox and Firefox Snap for a minimal graphical session; MPV for media playback. A full desktop environment was not required.
+- The optional Ubuntu `unclutter` package supplies `unclutter-classic`, which tv-formic starts in direct mode to hide the mouse pointer after two seconds of inactivity. It reappears on mouse movement; the helper is stopped when the application shuts down. On this test Futro, the package binary was extracted into `~/.local/bin`, rather than installed system-wide.
 - PipeWire, pipewire-pulse and WirePlumber were installed; the user services were enabled during investigation. The 10.1-inch test monitor did not provide a verified audio output. Audio on the target Sony TV remains untested.
 - Firefox uses a dedicated local test profile at `~/snap/firefox/common/tv-formic-test`; DRM playback was manually enabled and Widevine downloaded through Firefox. Treat the profile as sensitive. The later tv-formic browser experiment started ORF 1 and ORF 2 using the official player's keyboard controls. ORF's normal access and DRM restrictions apply.
 - Host Intel VA-API drivers were not installed. An Intel driver extracted temporarily was used for a successful headless MPV H.264 hardware-decoding test. This was not an installed configuration and Firefox hardware decoding remains unconfirmed. See [the video decoding experiment](../experiments/2026-12-23-video-decoding.md).

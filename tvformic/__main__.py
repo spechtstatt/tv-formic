@@ -44,8 +44,12 @@ def main(argv=None):
         print(f'Could not start tv-formic: {exc}', file=sys.stderr)
         return 1
     url = f'http://127.0.0.1:{server.server_port}/'
+    cursor_hider = None
     if args.mode == 'direct':
         from .browser import FirefoxPlayer
+        from .cursor import CursorHider
+        cursor_hider = CursorHider()
+        cursor_hider.start()
         router.add_player('browser', FirefoxPlayer(
             dashboard_url=url, marionette_port=args.marionette_port))
         player.set_action_handler(controller.player_action)
@@ -61,9 +65,13 @@ def main(argv=None):
     except KeyboardInterrupt:
         pass
     finally:
-        controller.shutdown()
-        server.server_close()
-        signal.signal(signal.SIGTERM, previous_handler)
+        try:
+            controller.shutdown()
+        finally:
+            if cursor_hider is not None:
+                cursor_hider.stop()
+            server.server_close()
+            signal.signal(signal.SIGTERM, previous_handler)
     return 0
 
 

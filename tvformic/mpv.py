@@ -106,7 +106,7 @@ class MPVPlayer:
                 "--input-ipc-server=" + self._socket_path,
                 "--input-conf=" + input_conf,
                 "--input-default-bindings=no",
-                "--input-cursor=no",
+                "--cursor-autohide=2000",
                 "--osc=no",
                 "--osd-level=0",
                 "--",
