@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>TV Formic</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="app" aria-live="polite">
+    <header class="topbar">
+      <div class="brand"><span class="logo" aria-label="tv-formic">tv·<span>fo</span><span>rm</span><span>ic</span></span></div>
+      <div class="top-meta"><span id="connection">…</span><span class="language" id="language"></span></div>
+    </header>
+    <section class="content" id="content">
+      <h1 class="visually-hidden" id="title"></h1>
+      <p class="mode-label" id="mode-label" hidden></p>
+      <div class="channel-list" id="channel-list" role="listbox" aria-label="Channels"></div>
+      <div class="notice" id="notice" role="status" hidden></div>
+      <footer class="content-footer"><div class="help" id="help"></div><div class="counter" id="counter"></div></footer>
+    </section>
+    <section class="player" id="player" hidden>
+      <span class="visually-hidden" id="player-a11y" role="status" aria-live="polite"></span>
+      <div class="player-art" id="player-art" aria-hidden="true" hidden></div>
+      <div class="player-mark" id="player-mark" aria-hidden="true">▶</div>
+      <p class="player-label" id="player-label"></p>
+      <h1 id="player-name"></h1>
+      <p class="simulated" id="simulated"></p>
+      <div class="player-footer" id="player-help"></div>
+    </section>
+  </main>
+</body>
+</html>
