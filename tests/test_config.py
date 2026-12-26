@@ -128,6 +128,8 @@ class ConfigTests(unittest.TestCase):
 
     def test_translation_falls_back_to_french_then_key(self):
         self.assertEqual(translate("playback.unavailable", "de"), "Nicht verfügbar")
+        self.assertEqual(translate("connecting", "fr"), "Connexion à")
+        self.assertEqual(translate("connecting", "de"), "Verbindung zu")
         self.assertEqual(translate("playback.unavailable", "xx"), "Indisponible")
         self.assertEqual(translate("missing.key", "de"), "missing.key")
 
