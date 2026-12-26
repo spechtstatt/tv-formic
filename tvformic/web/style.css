@@ -3,13 +3,14 @@
 }
 :root {
   font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
-  color:#f5f7fb;
-  background:#08101c;
+  color:#f1f5f9;
+  background:#1b2430;
   font-synthesis:none;
   text-rendering:optimizeLegibility;
-  --muted:#a9b5c7;
-  --line:#253348;
-  --accent:#65e0ba;
+  --muted:#b7c3d0;
+  --line:#3a4b5e;
+  --accent:#81c8f6;
+  --surface:#273444;
   --amber:#f6bf66;
   --page-padding:clamp(16px,3vw,44px)
 }
@@ -30,7 +31,7 @@
 html,body {
   margin:0;
   min-height:100%;
-  background:radial-gradient(ellipse at 85% 4%,#19304a 0,transparent 36%),#08101c
+  background:radial-gradient(ellipse at 85% 4%,#344b62 0,transparent 36%),#1b2430
 }
 body {
   min-height:100vh;
@@ -41,9 +42,9 @@ body {
 .app {
   width:min(1380px,100%);
   min-height:min(810px,calc(100vh - 2 * var(--page-padding)));
-  border:1px solid #29364a;
+  border:1px solid #3a4b5e;
   border-radius:26px;
-  background:linear-gradient(145deg,rgba(18,30,47,.97),rgba(9,17,29,.98));
+  background:linear-gradient(145deg,#273444,#202c3a);
   box-shadow:0 30px 90px #0008;
   overflow:hidden;
   display:flex;
@@ -65,16 +66,17 @@ body {
   align-items:center;
   gap:12px
 }
-.brand-mark {
-  display:grid;
-  place-items:center;
-  width:34px;
-  height:34px;
-  border-radius:10px;
-  background:var(--accent);
-  color:#09221c;
-  font-size:19px;
-  font-weight:900
+.logo {
+  color:inherit;
+  font:700 2rem/1 Arial,sans-serif;
+  letter-spacing:-.04em;
+  white-space:nowrap
+}
+.logo span:nth-child(1) { color:#81c8f6 }
+.logo span:nth-child(2) { color:#48a6e5 }
+.logo span:nth-child(3) { color:#247cc5 }
+.brand {
+  letter-spacing:0
 }
 .top-meta {
   font-size:14px;
@@ -86,7 +88,7 @@ body {
   width:9px;
   border-radius:50%;
   background:var(--accent);
-  box-shadow:0 0 14px #65e0ba99
+  box-shadow:0 0 14px #81c8f699
 }
 .language {
   margin-left:10px;
@@ -108,14 +110,6 @@ body {
   align-items:flex-end;
   justify-content:space-between;
   margin-bottom:26px
-}
-.eyebrow {
-  margin:0 0 8px;
-  text-transform:uppercase;
-  font-size:12px;
-  letter-spacing:.17em;
-  font-weight:800;
-  color:var(--accent)
 }
 h1 {
   font-size:clamp(30px,4vw,48px);
@@ -139,9 +133,9 @@ h1 {
 .channel {
   aspect-ratio:16 / 9;
   min-width:0;
-  border:2px solid #2a384c;
+  border:2px solid #3a4b5e;
   border-radius:18px;
-  background:linear-gradient(145deg,#17263a,#111d2e);
+  background:linear-gradient(145deg,#273444,#202c3a);
   padding:5px;
   display:flex;
   align-items:center;
@@ -157,8 +151,8 @@ h1 {
 }
 .channel.selected {
   border-color:var(--accent);
-  background:linear-gradient(145deg,#1c3e43,#142b35);
-  box-shadow:0 0 0 3px #65e0ba22,0 12px 30px #0003;
+  background:linear-gradient(145deg,#304b62,#273c50);
+  box-shadow:0 0 0 3px #81c8f633,0 12px 30px #0003;
   transform:translateY(-2px)
 }
 .channel-icon {
@@ -169,7 +163,7 @@ h1 {
   border-radius:11px;
   display:grid;
   place-items:center;
-  background:#24364b;
+  background:var(--surface);
   color:#f1f5fa;
   font-size:25px;
   font-weight:850;
@@ -191,7 +185,7 @@ h1 {
   align-items:center;
   justify-content:center;
   overflow:hidden;
-  background:#24364b;
+  background:var(--surface);
   color:#fff;
   text-align:center
 }
@@ -305,7 +299,7 @@ h1 {
   justify-content:center;
   text-align:center;
   padding:40px;
-  background:radial-gradient(ellipse at center,#1b344a 0,#101d2d 40%,#0b1421 75%)
+  background:radial-gradient(ellipse at center,#344b62 0,#273444 48%,#1b2430 80%)
 }
 .player-mark {
   width:96px;
@@ -314,10 +308,10 @@ h1 {
   display:grid;
   place-items:center;
   padding-left:6px;
-  color:#071b19;
+  color:#142130;
   background:var(--accent);
   font-size:36px;
-  box-shadow:0 0 70px #65e0ba33;
+  box-shadow:0 0 70px #81c8f633;
   margin-bottom:24px
 }
 .player-art {
@@ -328,7 +322,7 @@ h1 {
   overflow:hidden;
   margin-bottom:0;
   border-radius:14px;
-  background:#24364b;
+  background:var(--surface);
   color:#f1f5fa;
   font-size:48px;
   font-weight:800
