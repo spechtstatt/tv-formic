@@ -90,6 +90,15 @@ on purpose.
    A future launch may require signing in again; expiry and persistence across
    restarts have not been verified here.
 
+tv-formic does not accept or store a Magenta username/password, and there is no
+dedicated `magenta login` command yet. The Futro startup uses the same
+owner-only Firefox profile on each launch, so Firefox can retain its own
+cookies/session. Enter credentials only in Magenta's official sign-in page and
+decline Firefox's password-save prompt if you do not want its password manager
+to store them. An interactive command that opens the official login page and
+returns to the dashboard is tracked in milestone `v0.1.2` (#64); it still needs
+real-account validation.
+
 Playback on Linux, DRM behavior, browser keyboard controls, session
 persistence, channel reordering effects, and account-specific entitlements
 remain unverified. See the [browser experiment](../experiments/2026-12-25-magenta-tv-browser.md)
