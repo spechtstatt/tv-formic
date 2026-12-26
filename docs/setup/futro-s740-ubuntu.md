@@ -9,13 +9,14 @@ Make the initial playback and agent-operated test setup reproducible without ass
 ## What was installed and tested
 
 - Ubuntu with SSH access as normal user `ber`; Xorg, xinit, Openbox and Firefox Snap for a minimal graphical session; MPV for media playback. A full desktop environment was not required.
+- The optional Ubuntu `unclutter` package supplies `unclutter-classic`, which tv-formic starts in direct mode to hide the mouse pointer after two seconds of inactivity. It reappears on mouse movement; the helper is stopped when the application shuts down. On this test Futro, the package binary was extracted into `~/.local/bin`, rather than installed system-wide.
 - PipeWire, pipewire-pulse and WirePlumber were installed; the user services were enabled during investigation. The 10.1-inch test monitor did not provide a verified audio output. Audio on the target Sony TV remains untested.
-- Firefox uses a dedicated local test profile at `~/snap/firefox/common/tv-formic-test`; DRM playback was manually enabled and Widevine downloaded through Firefox. Treat the profile as sensitive. ORF 1 live played after a manual Play action, but autoplay is not yet resolved. ORF's normal access and DRM restrictions apply.
+- Firefox uses a dedicated local test profile at `~/snap/firefox/common/tv-formic-test`; DRM playback was manually enabled and Widevine downloaded through Firefox. Treat the profile as sensitive. The later tv-formic browser experiment started ORF 1 and ORF 2 using the official player's keyboard controls. ORF's normal access and DRM restrictions apply.
 - Host Intel VA-API drivers were not installed. An Intel driver extracted temporarily was used for a successful headless MPV H.264 hardware-decoding test. This was not an installed configuration and Firefox hardware decoding remains unconfirmed. See [the video decoding experiment](../experiments/2026-12-23-video-decoding.md).
 
 ## Graphical test session
 
-A systemd service was installed as `/etc/systemd/system/futro-test-lab.service` and enabled. It starts Xorg on `tty2`, Openbox and Firefox as `ber` and uses `/home/ber/src/futro-test-lab/session.sh`. This was confirmed to start after a reboot, and an agent could access the display from SSH. The Firefox/ORF Play action is still manual. The service conflicts with the earlier transient test service and the `tty2` login prompt; switching it on interrupts any session currently using that terminal.
+A systemd service was installed as `/etc/systemd/system/futro-test-lab.service` and enabled. It starts Xorg on `tty2`, Openbox and Firefox as `ber` and uses `/home/ber/src/futro-test-lab/session.sh`. This was confirmed to start after a reboot, and an agent could access the display from SSH. The service conflicts with the earlier transient test service and the `tty2` login prompt; switching it on interrupts any session currently using that terminal.
 
 The [test lab files](../../tools/futro-test-lab/) are a snapshot of the setup used on this machine. **They have hard-coded user, home and `tty2` paths and are not an installer.** Review and adapt the service, Firefox profile and session script before using them on a new machine. The service depends on a local directory outside the repository; placing these files in the repository alone does not install or activate it. Test boot and recovery on the new machine before relying on it.
 

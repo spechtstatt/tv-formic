@@ -2,4 +2,30 @@
 
 ## Unreleased
 
+## v0.1.1
+
+- Move the selected-channel position counter to the bottom-right of the dashboard footer.
+- Updated the dashboard with the blue tv-formic wordmark and dark navy visual style, and removed the redundant mode subtitle.
+- Separated provider channel lookup and browser interaction policies from playback engines, while keeping direct URL sources and existing saved channel IDs compatible.
+- Added Magenta TV Austria's explicit channel mapping adapter and an access-needed status for the observed onboarding page; account playback remains unverified.
+- Added optional local dashboard thumbnails and smaller channel symbols, retaining compatibility with existing channel icons.
+- Added original, configurable name cards to the dashboard and loading view, replacing the supplied example artwork.
+- Display channel thumbnails as larger dashboard tiles without repeating the channel name beside them.
+- Show only the channel card on the loading view, with an accessible loading status.
+- Added optional titles and smaller subtitles to generated channel thumbnails.
+- Added configurable channel numbers on thumbnails and numeric keyboard selection during the dashboard and playback.
+- Corrected the loading view height to avoid an unnecessary scrollbar on the Futro display.
+- Hide the idle mouse pointer in direct mode when the optional `unclutter-classic` utility is available.
+- Keep MPV fullscreen playback on the connected display when the browser staging monitor is present.
+- Stage the loading view: show the selected channel art first, then dim it, reveal an overlaid progress circle, and fade in the localized connection message below the thumbnail.
+
+- Added an opt-in MPV playback mode for configured direct streams; the offline simulator remains the default.
+- Added a simple dashboard failure state: channels are presumed available, confirmed playback failures dim the channel for one hour, and the cooldown survives application restarts. No routine channel probing is run.
+- Added automatic return to the dashboard after a brief unavailable message, bounded retry backoff, and Home recovery.
+- Added an opt-in Firefox/ORF path that opens official live pages in the authorized browser session, focuses the video with keyboard navigation, enters fullscreen, and starts playback when ORF's autoplay prompt appears.
+- Added experimental automatic virtual display setup based on the connected TV's geometry for browser playback, with a regular browser fallback.
+- Moved player operations off the input path so loading and dashboard actions respond without waiting for browser or MPV startup.
+
 ## v0.1.0
+
+- Added a configurable, translated channel dashboard and offline playback simulator for development without TV hardware. Live playback is not yet implemented.
