@@ -16,6 +16,9 @@ from tvformic.magenta import (
     player_url,
     resolve_guide_channel,
 )
+from tvformic.browser_policies import MagentaBrowserPolicy
+from tvformic.playback import PlaybackStatus
+from tvformic.providers import default_provider_registry
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -112,7 +115,27 @@ class MagentaMappingTests(unittest.TestCase):
         self.assertEqual(
             result.url, "https://tv.magenta.at/player/live?channelNumber=9876"
         )
-        self.assertIsNone(result.browser_policy)
+        self.assertEqual(result.browser_policy, "magenta")
+
+    def test_registered_provider_loads_mapping_and_routes_to_official_player(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "channels.json"
+            path.write_text(json.dumps({"channels": {"orf1": {
+                "player_channel_number": 711
+            }}}), encoding="utf-8")
+            registry = default_provider_registry(magenta_mapping_path=path)
+            result = registry.resolve({"engine": "browser", "provider": "magenta",
+                                       "channel": "orf1"})
+        self.assertEqual(result["url"],
+                         "https://tv.magenta.at/player/live?channelNumber=711")
+        self.assertEqual(result["browser_policy"], "magenta")
+
+    def test_magenta_onboarding_is_reported_as_provider_access_required(self):
+        policy = MagentaBrowserPolicy()
+        decision = policy.evaluate({"magentaOnboarding": True})
+        self.assertEqual(decision.status,
+                         PlaybackStatus("unavailable", "provider_access_required"))
+        self.assertIsNone(policy.evaluate({"magentaOnboarding": False}))
 
     def test_provider_json_load_and_validation(self):
         with tempfile.TemporaryDirectory() as directory:

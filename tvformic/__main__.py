@@ -23,6 +23,8 @@ def main(argv=None):
                         help='simulation (default) or Linux MPV/Firefox playback')
     parser.add_argument('--marionette-port', type=int, default=2828,
                         help='Firefox Marionette port for official browser providers')
+    parser.add_argument('--magenta-mapping', type=Path,
+                        help='JSON file with manually verified Magenta player channel numbers')
     args = parser.parse_args(argv)
     if not 0 <= args.port <= 65535:
         parser.error('port must be between 0 and 65535')
@@ -33,7 +35,12 @@ def main(argv=None):
         if args.mode == 'direct':
             from .mpv import MPVPlayer
             from .routing import DirectPlayerRouter
-            router = DirectPlayerRouter(MPVPlayer())
+            from .providers import default_provider_registry
+            router = DirectPlayerRouter(
+                MPVPlayer(),
+                providers=default_provider_registry(
+                    magenta_mapping_path=args.magenta_mapping),
+            )
             from .async_player import AsyncPlayer
             player = AsyncPlayer(router)
         else:

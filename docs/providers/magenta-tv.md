@@ -33,7 +33,24 @@ an empty channel map rather than unverified channel defaults.
 `MagentaProvider.from_json(path)` validates the file. `resolve(channel_id)`
 fails with `UnmappedMagentaChannel` until an explicit number is configured.
 It returns a `ProviderSource` containing only
-`https://tv.magenta.at/player/live?channelNumber=<number>`. EPG labels can be
+`https://tv.magenta.at/player/live?channelNumber=<number>`. To enable a
+mapping at runtime, start direct mode with
+`python3 -m tvformic --mode direct --config /path/to/channels.json --magenta-mapping /path/to/magenta-channels.json`.
+A channel entry refers to the app-owned ID and provider-owned key separately:
+
+```json
+{
+  "id": "orf1",
+  "name": "ORF 1",
+  "source": {"engine": "browser", "provider": "magenta", "channel": "orf1"}
+}
+```
+
+This example shows configuration shape only. It remains unavailable unless the
+local mapping file contains an account-verified player number. The runtime
+policy recognizes the Magenta onboarding route observed during the public test
+and reports provider access as required; it does not identify whether the cause
+is sign-in, subscription, or account eligibility. EPG labels can be
 parsed with `parse_epg_accessible_label(s)` and matched exactly with
 `resolve_guide_channel`; an explicit guide-number override is available for
 ambiguous display names. Guide discovery is kept separate from player mapping

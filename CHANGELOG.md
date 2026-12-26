@@ -6,6 +6,7 @@
 
 - Updated the dashboard with the blue tv-formic wordmark and dark navy visual style, and removed the redundant mode subtitle.
 - Separated provider channel lookup and browser interaction policies from playback engines, while keeping direct URL sources and existing saved channel IDs compatible.
+- Added Magenta TV Austria's explicit channel mapping adapter and an access-needed status for the observed onboarding page; account playback remains unverified.
 - Added optional local dashboard thumbnails and smaller channel symbols, retaining compatibility with existing channel icons.
 - Added original, configurable name cards to the dashboard and loading view, replacing the supplied example artwork.
 - Display channel thumbnails as larger dashboard tiles without repeating the channel name beside them.

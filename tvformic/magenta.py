@@ -41,16 +41,10 @@ class MagentaChannel:
     guide_name: str | None = None
 
 
-try:  # Provider engine is added by the parallel provider-engine change.
-    from tvformic.providers import ProviderSource  # type: ignore[import-not-found]
-except ImportError:  # Keep this module importable on the v0.1.1 baseline.
-    @dataclass(frozen=True)
-    class ProviderSource:  # type: ignore[no-redef]
-        url: str
-        browser_policy: str | None = None
+from .providers import ProviderError, ProviderSource
 
 
-class MagentaMappingError(ValueError):
+class MagentaMappingError(ProviderError):
     """Base class for invalid or unresolved Magenta channel mappings."""
 
 
@@ -252,4 +246,6 @@ class MagentaProvider:
             raise UnmappedMagentaChannel(
                 f"Magenta channel {channel_id!r} has no verified player mapping"
             ) from exc
-        return ProviderSource(url=player_url(entry.player_channel_number))
+        return ProviderSource(
+            url=player_url(entry.player_channel_number), browser_policy="magenta"
+        )

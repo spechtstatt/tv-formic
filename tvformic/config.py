@@ -79,7 +79,7 @@ def _parse_channel(value: Any, index: int) -> Channel:
     if has_provider:
         provider = _nonempty_string(source.get("provider"), f"{prefix}.source.provider")
         channel = _nonempty_string(source.get("channel"), f"{prefix}.source.channel")
-        if not re.fullmatch(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*", channel):
+        if not re.fullmatch(r"[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*", channel):
             raise ValueError(f"{prefix}.source.channel must be a stable lowercase channel ID")
         if "url" in source:
             raise ValueError(f"{prefix}.source must use either a provider/channel or a direct URL")
