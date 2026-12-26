@@ -14,6 +14,7 @@
 - Added configurable channel numbers on thumbnails and numeric keyboard selection during the dashboard and playback.
 - Corrected the loading view height to avoid an unnecessary scrollbar on the Futro display.
 - Hide the idle mouse pointer in direct mode when the optional `unclutter-classic` utility is available.
+- Keep MPV fullscreen playback on the connected display when the browser staging monitor is present.
 - Stage the loading view: show the selected channel art first, then dim it, reveal an indeterminate progress bar, and fade in the localized connection message.
 
 - Added an opt-in MPV playback mode for configured direct streams; the offline simulator remains the default.

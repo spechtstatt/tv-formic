@@ -6,6 +6,7 @@ import itertools
 import logging
 import os
 import queue
+import re
 import shutil
 import socket
 import subprocess
@@ -18,6 +19,40 @@ from .playback import PlaybackStatus
 
 _LOG = logging.getLogger(__name__)
 _MAX_IPC_LINE = 65536
+_STAGING_MONITOR = 'TVFORMIC-VIRTUAL'
+
+
+def _fullscreen_screen_option(monitors: str) -> str | None:
+    """Select the sole physical monitor when tv-formic's staging output exists."""
+    rows = []
+    for line in monitors.splitlines():
+        match = re.match(r'^\s*(\d+):\s+(\S+)', line)
+        if match:
+            rows.append((int(match.group(1)), match.group(2).lstrip('+')))
+    virtual = [index for index, name in rows if name == _STAGING_MONITOR]
+    physical = [index for index, name in rows if name != _STAGING_MONITOR]
+    if len(virtual) == 1 and len(physical) == 1:
+        return f'--fs-screen={physical[0]}'
+    return None
+
+
+def _staging_monitor_fullscreen_option() -> str | None:
+    """Ask XRandR for the connected/staging monitor order, if available."""
+    if not os.environ.get('DISPLAY'):
+        return None
+    xrandr = shutil.which('xrandr')
+    local = os.path.join(os.path.expanduser('~'), '.local', 'bin', 'xrandr')
+    if not xrandr and os.path.isfile(local) and os.access(local, os.X_OK):
+        xrandr = local
+    if not xrandr:
+        return None
+    try:
+        result = subprocess.run([xrandr, '--listmonitors'], check=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return _fullscreen_screen_option(result.stdout)
 
 
 class MPVPlayer:
@@ -83,6 +118,7 @@ class MPVPlayer:
             self._tempdir = tempfile.TemporaryDirectory(prefix="tvformic-mpv-")
             os.chmod(self._tempdir.name, 0o700)
             self._socket_path = os.path.join(self._tempdir.name, "ipc.sock")
+            fullscreen_screen = _staging_monitor_fullscreen_option()
             input_conf = os.path.join(self._tempdir.name, "input.conf")
             with open(input_conf, "w", encoding="utf-8") as config:
                 config.write(
@@ -109,6 +145,7 @@ class MPVPlayer:
                 "--cursor-autohide=2000",
                 "--osc=no",
                 "--osd-level=0",
+                *([fullscreen_screen] if fullscreen_screen else []),
                 "--",
                 url,
             ]

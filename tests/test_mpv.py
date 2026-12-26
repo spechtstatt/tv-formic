@@ -6,7 +6,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from tvformic.mpv import MPVPlayer
+from tvformic.mpv import MPVPlayer, _fullscreen_screen_option
 from tvformic.playback import PlaybackStatus
 
 
@@ -91,6 +91,17 @@ class FakeIPCSocket:
 
 
 class MPVPlayerTests(unittest.TestCase):
+    def test_selects_physical_monitor_when_staging_monitor_is_first(self):
+        output = """Monitors: 2
+ 0: TVFORMIC-VIRTUAL 1280/340x800/210+1280+0
+ 1: +HDMI-1 1280/1280x800/800+0+0 HDMI-1
+"""
+        self.assertEqual(_fullscreen_screen_option(output), "--fs-screen=1")
+
+    def test_keeps_mpv_default_without_one_physical_and_one_staging_monitor(self):
+        self.assertIsNone(_fullscreen_screen_option("Monitors: 1\n 0: +HDMI-1 1280/1280x800/800+0+0\n"))
+        self.assertIsNone(_fullscreen_screen_option("Monitors: 3\n 0: TVFORMIC-VIRTUAL 1280/340x800/210+1280+0\n 1: +HDMI-1 1280/1280x800/800+0+0\n 2: +DP-1 1280/600x800/400+1280+0\n"))
+
     def make_player(self, *, clock=lambda: 0.0, startup_timeout=25.0):
         process = FakeProcess()
         captured = {}
