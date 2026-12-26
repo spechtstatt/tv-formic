@@ -72,7 +72,7 @@
       const loading = !unavailable && (state.playback_state === 'loading' || channel?.status === 'loading');
       els.playerArt.hidden = !loading;
       els.playerMark.hidden = loading;
-      els.playerLabel.hidden = loading;
+      els.playerLabel.hidden = unavailable;
       els.playerName.hidden = loading;
       els.playerHelp.hidden = loading;
       els.playerA11y.textContent = loading ? `${channel?.name || ''} — ${strings.loading}` : '';
