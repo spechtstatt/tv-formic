@@ -105,12 +105,6 @@ body {
   display:flex;
   flex-direction:column
 }
-.heading {
-  display:flex;
-  align-items:flex-end;
-  justify-content:space-between;
-  margin-bottom:26px
-}
 h1 {
   font-size:clamp(30px,4vw,48px);
   letter-spacing:-.04em;
@@ -127,7 +121,8 @@ h1 {
   color:var(--muted);
   font-size:16px;
   font-variant-numeric:tabular-nums;
-  padding-bottom:5px
+  text-align:right;
+  white-space:nowrap
 }
 .channel-list {
   display:grid;
@@ -283,10 +278,17 @@ h1 {
 .channel-status.unavailable {
   color:var(--amber)
 }
-.help {
+.content-footer {
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:20px;
   border-top:1px solid var(--line);
   padding-top:18px;
   margin-top:24px;
+}
+.help {
+  margin:0;
   color:var(--muted);
   font-size:14px;
   line-height:1.55

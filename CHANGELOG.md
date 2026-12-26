@@ -4,6 +4,7 @@
 
 ## v0.1.1
 
+- Move the selected-channel position counter to the bottom-right of the dashboard footer.
 - Updated the dashboard with the blue tv-formic wordmark and dark navy visual style, and removed the redundant mode subtitle.
 - Separated provider channel lookup and browser interaction policies from playback engines, while keeping direct URL sources and existing saved channel IDs compatible.
 - Added Magenta TV Austria's explicit channel mapping adapter and an access-needed status for the observed onboarding page; account playback remains unverified.
