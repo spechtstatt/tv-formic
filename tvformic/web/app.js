@@ -12,7 +12,7 @@
   };
   const defaults = {
     title: 'Channels', playing: 'Playing',
-    unavailable: 'Temporarily unavailable', loading: 'Loading…',
+    unavailable: 'Temporarily unavailable', loading: 'Loading…', connecting: 'Connecting to',
     simulated: 'Playback is simulated', direct_mode: 'TV mode · direct sources',
     direct_playing: 'Playing', direct_available: 'Available', unsupported: 'This source is not supported yet',
     connected: 'Connected', disconnected: 'Disconnected',
@@ -101,7 +101,7 @@
       els.player.classList.toggle('unavailable', unavailable);
       els.playerMark.textContent = loading ? '' : unavailable ? '!' : '▶';
       els.playerLabel.textContent = unavailable ? strings.unavailable
-        : loading ? strings.loading
+        : loading ? `${strings.connecting} ${channel?.name || ''}…`
         : state.mode === 'simulation' ? strings.playing : strings.direct_playing;
       els.playerName.textContent = channel?.name || '';
       els.simulated.hidden = loading || state.mode !== 'simulation';

@@ -321,6 +321,7 @@ h1 {
   margin-bottom:24px
 }
 .player-art {
+  position:relative;
   width:min(480px,75vw);
   aspect-ratio:16 / 9;
   display:grid;
@@ -337,6 +338,27 @@ h1 {
   width:100%;
   height:100%;
   object-fit:contain
+}
+.player.loading .player-art img,
+.player.loading .player-art .custom-art {
+  animation:artwork-dim 1.4s ease 2s forwards
+}
+.player.loading .player-art::after {
+  content:'';
+  position:absolute;
+  left:22%;
+  bottom:12%;
+  width:56%;
+  height:7px;
+  border-radius:8px;
+  background-color:#ffffff66;
+  background-image:linear-gradient(90deg,transparent 0%,var(--accent) 50%,transparent 100%);
+  background-size:200% 100%;
+  box-shadow:0 2px 12px #0009;
+  opacity:0;
+  animation:progress-fade-in .45s ease 3.45s forwards,
+    progress-slide 1.25s linear 3.9s infinite;
+  pointer-events:none
 }
 .player-art[hidden] { display:none }
 .player.loading .player-mark {
@@ -357,8 +379,24 @@ h1 {
 @keyframes player-spin {
   to { transform:rotate(360deg) }
 }
+@keyframes progress-slide {
+  to { background-position:-200% 0 }
+}
+@keyframes artwork-dim {
+  to { filter:brightness(.42) }
+}
+@keyframes progress-fade-in {
+  to { opacity:1 }
+}
+@keyframes loading-copy-in {
+  to { opacity:1 }
+}
 @media(prefers-reduced-motion:reduce) {
-  .player.loading .player-mark { animation:none }
+  .player.loading .player-mark,
+  .player.loading .player-art::after { animation:progress-fade-in .45s ease 3.45s forwards }
+  .player.loading .player-art img,
+  .player.loading .player-art .custom-art { animation:artwork-dim 1.4s ease 2s forwards }
+  .player.loading .player-label { animation:loading-copy-in .35s ease 3.95s forwards }
 }
 .player-label {
   margin:0 0 12px;
@@ -367,6 +405,10 @@ h1 {
   letter-spacing:.18em;
   text-transform:uppercase;
   font-weight:800
+}
+.player.loading .player-label {
+  opacity:0;
+  animation:loading-copy-in .35s ease 3.95s forwards
 }
 .player h1 {
   font-size:clamp(38px,6vw,70px)
