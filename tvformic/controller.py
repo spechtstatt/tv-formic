@@ -12,7 +12,7 @@ _RETRYABLE_UNKNOWN = {'player_not_detected', 'video_not_ready', 'video_not_advan
                       'browser_unresponsive'}
 _VISIBLE_ERRORS = _RETRYABLE_UNKNOWN | {
     'unsupported_source', 'browser_control_unavailable', 'browser_media_error',
-    'play_action_required', 'invalid_source',
+    'play_action_required', 'invalid_source', 'provider_access_required',
 }
 
 

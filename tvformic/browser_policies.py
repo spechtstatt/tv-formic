@@ -58,5 +58,21 @@ class ORFBrowserPolicy(GenericBrowserPolicy):
         return bool(fullscreen)
 
 
+class MagentaBrowserPolicy(GenericBrowserPolicy):
+    """Detect the public Magenta onboarding route without reading page text."""
+
+    observation_script = r"""
+      return {magentaOnboarding: location.hostname === 'tv.magenta.at' &&
+        location.hash.toLowerCase().includes('onboarding')};
+    """
+
+    def evaluate(self, observation):
+        if observation.get('magentaOnboarding') is True:
+            return BrowserPolicyDecision(
+                PlaybackStatus('unavailable', 'provider_access_required')
+            )
+        return None
+
+
 def default_browser_policies() -> dict[str, BrowserPolicy]:
-    return {"orf": ORFBrowserPolicy()}
+    return {"orf": ORFBrowserPolicy(), "magenta": MagentaBrowserPolicy()}

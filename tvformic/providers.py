@@ -102,6 +102,10 @@ class ProviderRegistry:
         return result
 
 
-def default_provider_registry() -> ProviderRegistry:
-    """Return the standard registry, including ORF and legacy URL handling."""
-    return ProviderRegistry()
+def default_provider_registry(*, magenta_mapping_path=None) -> ProviderRegistry:
+    """Return standard providers; Magenta is inert until explicit mappings exist."""
+    from .magenta import MagentaProvider
+
+    magenta = (MagentaProvider.from_json(magenta_mapping_path)
+               if magenta_mapping_path is not None else MagentaProvider({}))
+    return ProviderRegistry({"magenta": magenta})
