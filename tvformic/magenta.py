@@ -35,10 +35,11 @@ class GuideChannel:
 
 @dataclass(frozen=True)
 class MagentaChannel:
-    """Explicit, manually validated player mapping for one app channel."""
+    """Explicit player-number candidate for one app channel."""
 
     player_channel_number: int
     guide_name: str | None = None
+    experimental: bool = False
 
 
 from .providers import ProviderError, ProviderSource
@@ -185,6 +186,10 @@ class MagentaProvider:
                 raise MagentaMappingError(f"invalid channel ID: {channel_id!r}")
             if isinstance(value, MagentaChannel):
                 entry = value
+                if not isinstance(entry.experimental, bool):
+                    raise MagentaMappingError(
+                        f"experimental for {channel_id!r} must be a boolean"
+                    )
                 if entry.guide_name is not None and (
                     not isinstance(entry.guide_name, str) or not entry.guide_name.strip()
                 ):
@@ -192,7 +197,7 @@ class MagentaProvider:
                         f"guide_name for {channel_id!r} must be non-empty text"
                     )
             elif isinstance(value, Mapping):
-                if set(value) - {"player_channel_number", "guide_name"}:
+                if set(value) - {"player_channel_number", "guide_name", "experimental"}:
                     raise MagentaMappingError(
                         f"unknown mapping fields for {channel_id!r}"
                     )
@@ -201,6 +206,11 @@ class MagentaProvider:
                         f"mapping for {channel_id!r} has no player_channel_number"
                     )
                 guide_name = value.get("guide_name")
+                experimental = value.get("experimental", False)
+                if not isinstance(experimental, bool):
+                    raise MagentaMappingError(
+                        f"experimental for {channel_id!r} must be a boolean"
+                    )
                 if guide_name is not None and (
                     not isinstance(guide_name, str) or not guide_name.strip()
                 ):
@@ -213,6 +223,7 @@ class MagentaProvider:
                         field=f"player_channel_number for {channel_id!r}",
                     ),
                     guide_name=guide_name.strip() if guide_name else None,
+                    experimental=experimental,
                 )
             else:
                 raise MagentaMappingError(
@@ -244,7 +255,7 @@ class MagentaProvider:
             entry = self._channels[channel_id]
         except KeyError as exc:
             raise UnmappedMagentaChannel(
-                f"Magenta channel {channel_id!r} has no verified player mapping"
+                f"Magenta channel {channel_id!r} has no configured player mapping"
             ) from exc
         return ProviderSource(
             url=player_url(entry.player_channel_number), browser_policy="magenta"

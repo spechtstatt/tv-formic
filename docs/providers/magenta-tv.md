@@ -1,8 +1,9 @@
 # Magenta TV Austria provider mapping
 
 The provider helper in `tvformic.magenta` parses rendered EPG accessibility
-labels and turns an explicitly configured, manually verified player channel
-number into Magenta's official web-player URL. It does not sign in, fetch
+labels and turns an explicitly configured player channel number into
+Magenta's official web-player URL. A candidate may be marked experimental when
+it is not confirmed in an authenticated player. It does not sign in, fetch
 streams, inspect private endpoints, or decide that a public EPG number is a
 valid player number. No channel catalog or number is enabled by default.
 
@@ -15,7 +16,8 @@ The loader expects a provider-specific JSON file with this shape:
   "channels": {
     "<tv-formic-channel-id>": {
       "guide_name": "<exact displayed name, optional>",
-      "player_channel_number": 1
+      "player_channel_number": 1,
+      "experimental": false
     }
   }
 }
@@ -27,14 +29,22 @@ reference, and a player number verified by actually playing that channel on an
 eligible account and network. The number above is illustrative syntax only.
 Store this file in a user-owned configuration directory with permissions
 restricted to that user. It contains channel preferences, not credentials.
-The repository's `config/magenta-channels.example.json` intentionally contains
-an empty channel map rather than unverified channel defaults.
+The optional `experimental` boolean records that a player number is only a
+candidate. It does not change resolution behavior; it makes the reason for
+trying the number explicit in the configuration. The repository's
+`config/magenta-channels.example.json` intentionally contains an empty channel
+map. The separate `config/magenta-channels.experimental.json`
+contains two candidate mappings from the public EPG observations (ATV HD 13,
+ORF 1 HD 11), with `experimental: true`. They are deliberately not called
+verified player numbers: the EPG's displayed numbers may not be accepted by
+the player, especially with a different package or customized channel order.
+Use the candidate file only to try the two marked dashboard tiles.
 
 `MagentaProvider.from_json(path)` validates the file. `resolve(channel_id)`
 fails with `UnmappedMagentaChannel` until an explicit number is configured.
 It returns a `ProviderSource` containing only
 `https://tv.magenta.at/player/live?channelNumber=<number>`. To enable a
-mapping at runtime, start direct mode with
+candidate mappings at runtime, start direct mode with
 `python3 -m tvformic --mode direct --config /path/to/channels.json --magenta-mapping /path/to/magenta-channels.json`.
 A channel entry refers to the app-owned ID and provider-owned key separately:
 
@@ -46,8 +56,9 @@ A channel entry refers to the app-owned ID and provider-owned key separately:
 }
 ```
 
-This example shows configuration shape only. It remains unavailable unless the
-local mapping file contains an account-verified player number. The runtime
+This example shows configuration shape only. With the optional experimental
+mapping file, the two candidate player URLs are tried. Without a local mapping,
+the channel reports unsupported. The runtime
 policy recognizes the Magenta onboarding route observed during the public test
 and reports provider access as required; it does not identify whether the cause
 is sign-in, subscription, or account eligibility. EPG labels can be
