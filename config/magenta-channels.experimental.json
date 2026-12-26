@@ -1,0 +1,14 @@
+{
+  "channels": {
+    "magenta-atv": {
+      "guide_name": "ATV HD",
+      "player_channel_number": 13,
+      "experimental": true
+    },
+    "magenta-orf1": {
+      "guide_name": "ORF 1 HD",
+      "player_channel_number": 11,
+      "experimental": true
+    }
+  }
+}
