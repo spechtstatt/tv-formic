@@ -4,6 +4,7 @@ from __future__ import annotations
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import re
+import secrets
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -23,6 +24,7 @@ STRING_KEYS = ('title', 'playing', 'available', 'unavailable', 'unknown', 'loadi
 class Handler(BaseHTTPRequestHandler):
     controller = None
     icon_dir = None
+    control_token = None
 
     def _send(self, status, body, content_type):
         self.send_response(status)
@@ -81,16 +83,35 @@ class Handler(BaseHTTPRequestHandler):
         if origin and origin not in (f'http://127.0.0.1:{self.server.server_port}',
                                      f'http://localhost:{self.server.server_port}'):
             return self._json(403, {'error': 'Invalid origin'})
-        if urlsplit(self.path).path != '/api/action':
+        path = urlsplit(self.path).path
+        if path not in ('/api/action', '/api/magenta/login', '/api/magenta/home'):
             return self._json(404, {'error': 'Not found'})
         if self.headers.get_content_type() != 'application/json':
             return self._json(415, {'error': 'Expected JSON'})
+        if path in ('/api/magenta/login', '/api/magenta/home'):
+            supplied = self.headers.get('Authorization', '')
+            expected = f'Bearer {self.control_token}' if self.control_token else ''
+            if not secrets.compare_digest(supplied, expected):
+                return self._json(403, {'error': 'Unauthorized'})
         try:
             length = int(self.headers.get('Content-Length', '0'))
-            if not 0 < length <= 4096:
+            if not 0 < length <= 8192:
                 raise ValueError('Invalid request size')
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict) or not isinstance(data.get('action'), str):
+                if path == '/api/magenta/login' and isinstance(data, dict):
+                    username, password = data.get('username'), data.get('password')
+                    if (not isinstance(username, str) or not username.strip() or
+                            len(username) > 512 or not isinstance(password, str) or
+                            not password or len(password) > 2048):
+                        raise ValueError('Invalid credentials')
+                    self.controller.magenta_login(username, password)
+                    return self._json(200, {'status': 'submitted'})
+                if path == '/api/magenta/home' and isinstance(data, dict):
+                    self.controller.magenta_home()
+                    return self._json(200, {'status': 'dashboard'})
+                raise ValueError('Invalid action')
+            if path != '/api/action':
                 raise ValueError('Invalid action')
             columns = data.get('columns', 1)
             if isinstance(columns, bool) or not isinstance(columns, int) or not 1 <= columns <= 10:
@@ -98,15 +119,19 @@ class Handler(BaseHTTPRequestHandler):
             self.controller.action(data['action'], columns)
         except (ValueError, UnicodeDecodeError, json.JSONDecodeError):
             return self._json(400, {'error': 'Invalid request'})
+        except Exception:
+            # Never include exception text: the login request contains secrets.
+            return self._json(503, {'error': 'Magenta browser action failed'})
         return self._json(200, self._state())
 
     def log_message(self, format, *args):
         pass
 
 
-def make_server(controller, port=8765, icon_dir=None):
+def make_server(controller, port=8765, icon_dir=None, control_token=None):
     handler = type('BoundHandler', (Handler,), {'controller': controller,
-                                               'icon_dir': Path(icon_dir) if icon_dir else None})
+                                               'icon_dir': Path(icon_dir) if icon_dir else None,
+                                               'control_token': control_token})
     server = ThreadingHTTPServer(('127.0.0.1', port), handler)
     server.daemon_threads = True
     return server

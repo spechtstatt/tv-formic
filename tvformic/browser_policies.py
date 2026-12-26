@@ -69,7 +69,7 @@ class MagentaBrowserPolicy(GenericBrowserPolicy):
     def evaluate(self, observation):
         if observation.get('magentaOnboarding') is True:
             return BrowserPolicyDecision(
-                PlaybackStatus('unavailable', 'provider_access_required')
+                PlaybackStatus('manual', 'provider_access_required')
             )
         return None
 

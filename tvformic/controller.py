@@ -167,6 +167,14 @@ class Controller:
             self._retry_due = None
             return
 
+        # A provider sign-in/onboarding page is a deliberate manual fallback.
+        # Keep Firefox visible until the user finishes sign-in or presses Home.
+        if state == 'manual' and self._playback.error == 'provider_access_required':
+            self._failure_return_due = None
+            self._failure_recorded = False
+            self._retry_due = None
+            return
+
         retryable = (state in ('unavailable', 'stopped') or
                      (state == 'unknown' and self._playback.error in _RETRYABLE_UNKNOWN))
         automatic_retry = retryable and engine != 'browser'
@@ -354,3 +362,17 @@ class Controller:
             if not self.player.is_current_event(token):
                 return self.snapshot()
             return self.action(action)
+
+    def magenta_login(self, username, password):
+        """Open Magenta sign-in in the existing browser profile."""
+        with self._lock:
+            self._clear_number_input()
+            self._return_to_dashboard()
+        return self.player.magenta_login(username, password)
+
+    def magenta_home(self):
+        """Return the controlled Firefox window to the dashboard from SSH."""
+        with self._lock:
+            self._clear_number_input()
+            self._return_to_dashboard()
+        return self.player.return_to_dashboard()
