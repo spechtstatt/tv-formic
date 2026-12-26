@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.1.2
+
+- Add a secure Magenta sign-in and session recovery path through the persistent Firefox profile.
+
 ## v0.1.1
 
 - Move the selected-channel position counter to the bottom-right of the dashboard footer.
