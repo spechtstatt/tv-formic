@@ -48,6 +48,7 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(state['view'], 'playing')
         self.assertEqual(state['mode'], 'simulation')
         self.assertIn('simulation', state['strings']['simulated'].lower())
+        self.assertEqual(state['strings']['connecting'], 'Connexion à')
         self.assertNotIn('source', state['channels'][0])
         self.request('POST', '/api/action', json.dumps({'action': 'home'}),
                      {'Content-Type': 'application/json'})

@@ -345,21 +345,24 @@ h1 {
 .player.loading .player-art .custom-art {
   animation:artwork-dim 1.4s ease 2s forwards
 }
+.player.loading .player-art {
+  margin-bottom:22px
+}
 .player.loading .player-art::after {
   content:'';
   position:absolute;
-  left:22%;
-  bottom:12%;
-  width:56%;
-  height:7px;
-  border-radius:8px;
-  background-color:#ffffff66;
-  background-image:linear-gradient(90deg,transparent 0%,var(--accent) 50%,transparent 100%);
-  background-size:200% 100%;
+  left:50%;
+  top:50%;
+  width:clamp(54px,8vw,82px);
+  aspect-ratio:1;
+  transform:translate(-50%,-50%);
+  border:6px solid #ffffff55;
+  border-top-color:var(--accent);
+  border-radius:50%;
   box-shadow:0 2px 12px #0009;
   opacity:0;
   animation:progress-fade-in .45s ease 3.45s forwards,
-    progress-slide 1.25s linear 3.9s infinite;
+    player-overlay-spin .9s linear 3.9s infinite;
   pointer-events:none
 }
 .player-art[hidden] { display:none }
@@ -381,8 +384,8 @@ h1 {
 @keyframes player-spin {
   to { transform:rotate(360deg) }
 }
-@keyframes progress-slide {
-  to { background-position:-200% 0 }
+@keyframes player-overlay-spin {
+  to { transform:translate(-50%,-50%) rotate(360deg) }
 }
 @keyframes artwork-dim {
   to { filter:brightness(.42) }
@@ -410,7 +413,12 @@ h1 {
 }
 .player.loading .player-label {
   opacity:0;
-  animation:loading-copy-in .35s ease 3.95s forwards
+  animation:loading-copy-in .35s ease 3.95s forwards,
+    loading-copy-pulse 2.8s ease-in-out 4.3s infinite alternate
+}
+@keyframes loading-copy-pulse {
+  from { filter:brightness(.92) }
+  to { filter:brightness(1.08) }
 }
 .player h1 {
   font-size:clamp(38px,6vw,70px)
