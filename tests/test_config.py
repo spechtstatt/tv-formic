@@ -22,6 +22,22 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(config.language, "fr")
         self.assertEqual([c.id for c in config.channels], ["orf1", "orf2", "france24", "3sat"])
         self.assertEqual([c.source["engine"] for c in config.channels], ["browser", "browser", "mpv", "mpv"])
+        self.assertEqual([c.source.get("channel") for c in config.channels[:2]], ["orf1", "orf2"])
+
+    def test_named_provider_source_and_stable_channel_ids_are_validated(self):
+        channel = {"id": "orf1", "name": "ORF 1",
+                   "source": {"engine": "browser", "provider": "orf", "channel": "orf1"}}
+        parsed = load_config(self.write_config({"channels": [channel]})).channels[0]
+        self.assertEqual(parsed.source, channel["source"])
+        for source in (
+            {"engine": "browser", "provider": "orf"},
+            {"engine": "browser", "channel": "orf1"},
+            {"engine": "browser", "provider": "orf", "channel": "ORF 1"},
+            {"engine": "browser", "provider": "orf", "channel": "orf1",
+             "url": "https://on.orf.at/live?channel=orf1"},
+        ):
+            with self.subTest(source=source), self.assertRaises(ValueError):
+                load_config(self.write_config({"channels": [dict(channel, source=source)]}))
 
     def test_missing_language_defaults_to_french(self):
         value = {"channels": [{"id": "one", "name": "One", "icon": None,

@@ -68,19 +68,31 @@ def _parse_channel(value: Any, index: int) -> Channel:
         text_fields[field] = text
 
     source = value.get("source")
-    if not isinstance(source, dict) or not {"engine"} <= set(source) or not set(source) <= {"engine", "url", "simulate"}:
-        raise ValueError(f"{prefix}.source must contain engine and only engine, url, and simulate")
+    allowed_source_fields = {"engine", "url", "simulate", "provider", "channel"}
+    if not isinstance(source, dict) or not {"engine"} <= set(source) or not set(source) <= allowed_source_fields:
+        raise ValueError(f"{prefix}.source must contain engine and only engine, url, simulate, provider, and channel")
     engine = _nonempty_string(source.get("engine"), f"{prefix}.source.engine")
     if engine not in {"browser", "mpv", "simulated"}:
         raise ValueError(f"{prefix}.source.engine must be browser, mpv, or simulated")
     parsed_source = {"engine": engine}
+    has_provider = "provider" in source or "channel" in source
+    if has_provider:
+        provider = _nonempty_string(source.get("provider"), f"{prefix}.source.provider")
+        channel = _nonempty_string(source.get("channel"), f"{prefix}.source.channel")
+        if not re.fullmatch(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*", channel):
+            raise ValueError(f"{prefix}.source.channel must be a stable lowercase channel ID")
+        if "url" in source:
+            raise ValueError(f"{prefix}.source must use either a provider/channel or a direct URL")
+        if engine == "simulated":
+            raise ValueError(f"{prefix}.source.provider is only valid for browser or mpv engines")
+        parsed_source.update({"provider": provider, "channel": channel})
     if "url" in source:
         url = _nonempty_string(source.get("url"), f"{prefix}.source.url")
         parts = urlsplit(url)
         if parts.scheme not in {"http", "https"} or not parts.netloc or parts.username or parts.password:
             raise ValueError(f"{prefix}.source.url must be an HTTP(S) URL without credentials")
         parsed_source["url"] = url
-    elif engine != "simulated":
+    elif engine != "simulated" and not has_provider:
         raise ValueError(f"{prefix}.source.url is required unless engine is simulated")
     if "simulate" in source:
         simulate = _nonempty_string(source.get("simulate"), f"{prefix}.source.simulate")

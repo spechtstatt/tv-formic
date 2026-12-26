@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from .playback import PlaybackStatus
+from .browser_policies import GenericBrowserPolicy, default_browser_policies
 from .virtual_display import VirtualDisplay
 
 _LOG = logging.getLogger(__name__)
@@ -163,14 +164,15 @@ class FirefoxSession:
                 self._request('POST', '/window', {'handle': self.stream_handle})
                 self._request('POST', '/window/rect', self._stage_geometry[1])
 
-    def inspect_video(self):
+    def inspect_video(self, provider_observer=None):
         if not self.stream_handle:
             raise BrowserControlError('provider tab is not open')
         with self._lock:
             self._request('POST', '/window', {'handle': self.stream_handle})
+            observer = provider_observer or "return {};"
             result = self._request('POST', '/execute/sync', {
                 'script': """
-                    return {
+                    const state = {
                       videos: Array.from(document.querySelectorAll('video')).map(v => ({
                         readyState: v.readyState, paused: v.paused, ended: v.ended,
                         error: Boolean(v.error), currentTime: Number(v.currentTime) || 0
@@ -182,10 +184,10 @@ class FirefoxSession:
                           return r.width >= window.innerWidth * 0.9 &&
                                  r.height >= window.innerHeight * 0.85;
                         })),
-                      autoplayPrompt: /automatische wiedergabe|autoplay of videos is disabled|lecture automatique/i
-                        .test(document.body ? document.body.innerText : '')
                     };
-                """,
+                    const provider = (() => { PROVIDER_OBSERVER })();
+                    return Object.assign(state, provider && typeof provider === 'object' ? provider : {});
+                """.replace('PROVIDER_OBSERVER', observer),
                 'args': []
             })
             return result if isinstance(result, (dict, list)) else []
@@ -396,7 +398,7 @@ class FirefoxPlayer:
     def __init__(self, *, dashboard_url, session_factory=None, key_listener=None,
                  clock=time.monotonic, startup_timeout=45.0,
                  progress_timeout=12.0, fullscreen_timeout=5.0,
-                 max_focus_tabs=24, marionette_port=2828):
+                 max_focus_tabs=24, marionette_port=2828, policies=None):
         self.dashboard_url = dashboard_url
         self._session_factory = session_factory or (
             lambda: FirefoxSession(dashboard_url=dashboard_url,
@@ -407,6 +409,9 @@ class FirefoxPlayer:
         self._progress_timeout = progress_timeout
         self._fullscreen_timeout = fullscreen_timeout
         self._max_focus_tabs = max_focus_tabs
+        self._policies = dict(default_browser_policies() if policies is None else policies)
+        self._generic_policy = GenericBrowserPolicy()
+        self._policy = self._generic_policy
         self._session = None
         self._source = None
         self._status = PlaybackStatus('stopped')
@@ -438,6 +443,8 @@ class FirefoxPlayer:
             return
         self.stop()
         self._source = dict(source)
+        policy_name = self._source.get('browser_policy')
+        self._policy = self._policies.get(policy_name, self._generic_policy)
         try:
             self._token += 1
             token = self._token
@@ -475,7 +482,11 @@ class FirefoxPlayer:
         if self._status.state not in ('loading', 'playing', 'manual') or self._session is None:
             return self._status
         try:
-            observation = self._session.inspect_video()
+            if self._policy is self._generic_policy:
+                observation = self._session.inspect_video()
+            else:
+                observation = self._session.inspect_video(
+                    provider_observer=self._policy.observation_script)
         except BrowserControlError:
             self._status = PlaybackStatus('unavailable', 'browser_unresponsive')
             return self._status
@@ -488,18 +499,19 @@ class FirefoxPlayer:
             autoplay_prompt = False
             fullscreen = False
         elapsed = self._clock() - self._started_at
-        if self._is_orf_source() and autoplay_prompt and not self._auto_start_attempted:
+        decision = self._policy.evaluate(observation if isinstance(observation, dict) else {})
+        if decision is not None and decision.status is not None:
+            self._status = decision.status
+            return self._status
+        if autoplay_prompt and not self._auto_start_attempted:
             self._auto_start_attempted = True
             try:
-                if not self._session.focus_player(self._max_focus_tabs):
-                    self._status = PlaybackStatus('unavailable', 'player_focus_failed')
-                    return self._status
-                self._session.send_key('f')
+                self._policy.activate(self._session, self._max_focus_tabs)
                 self._fullscreen_requested_at = self._clock()
-                self._session.send_key('Space')
-            except (BrowserControlError, OSError, AttributeError) as exc:
-                _LOG.warning('Could not activate official ORF player controls: %s', exc)
-                self._status = PlaybackStatus('unavailable', 'player_control_failed')
+            except (BrowserControlError, OSError, AttributeError, RuntimeError) as exc:
+                error = str(exc) if str(exc) in ('player_focus_failed', 'player_control_failed') else 'player_control_failed'
+                _LOG.warning('Could not activate provider browser controls: %s', type(exc).__name__)
+                self._status = PlaybackStatus('unavailable', error)
                 return self._status
         if not videos:
             if elapsed >= self._startup_timeout:
@@ -524,7 +536,7 @@ class FirefoxPlayer:
                 self._last_progress = progress
                 self._last_progress_at = self._clock()
             if self._clock() - self._last_progress_at < self._progress_timeout:
-                if fullscreen or not self._is_orf_source():
+                if self._policy.can_present(fullscreen):
                     if not self._presented:
                         if not self._can_present():
                             return PlaybackStatus('stopped')
@@ -554,12 +566,6 @@ class FirefoxPlayer:
         else:
             self._status = PlaybackStatus('loading')
         return self._status
-
-    def _is_orf_source(self):
-        if not self._source:
-            return False
-        host = (urlsplit(self._source.get('url', '')).hostname or '').lower()
-        return host == 'orf.at' or host.endswith('.orf.at')
 
     def retry(self):
         if self._source is not None:
