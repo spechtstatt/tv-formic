@@ -2,16 +2,19 @@
 from __future__ import annotations
 
 from .playback import PlaybackStatus, Player
+from .providers import ProviderError, ProviderRegistry, default_provider_registry
 
 
 class DirectPlayerRouter:
     """Route configured MPV and official-browser sources without leaking UI details."""
 
-    def __init__(self, mpv: Player, browser: Player | None = None):
+    def __init__(self, mpv: Player, browser: Player | None = None, *,
+                 providers: ProviderRegistry | None = None):
         self.players = {'mpv': mpv}
         if browser is not None:
             self.players['browser'] = browser
         self.mpv = mpv
+        self.providers = providers or default_provider_registry()
         self._active = False
         self._accept_events = False
         self._generation = 0
@@ -43,8 +46,14 @@ class DirectPlayerRouter:
 
     def play(self, source: dict) -> None:
         self.stop()
-        self._source = dict(source)
-        engine = source.get('engine')
+        try:
+            resolved_source = self.providers.resolve(source)
+        except ProviderError:
+            self._source = dict(source) if isinstance(source, dict) else None
+            self._status = PlaybackStatus('unsupported', 'unsupported_source')
+            return
+        self._source = resolved_source
+        engine = resolved_source.get('engine')
         selected = self.players.get(engine)
         if selected is None:
             self._status = PlaybackStatus('unsupported', 'unsupported_source')
@@ -57,7 +66,7 @@ class DirectPlayerRouter:
         setter = getattr(selected, 'set_action_handler', None)
         if setter:
             setter(lambda action: self._dispatch_action(action, token))
-        selected.play(source)
+        selected.play(resolved_source)
 
     def _dispatch_action(self, action, token):
         if self.is_current_event(token) and self._handler is not None:

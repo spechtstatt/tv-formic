@@ -7,7 +7,8 @@
       "icon": null,
       "source": {
         "engine": "browser",
-        "url": "https://on.orf.at/live?channel=orf1"
+        "provider": "orf",
+        "channel": "orf1"
       },
       "thumbnail": null,
       "symbol": null,
@@ -21,7 +22,8 @@
       "icon": null,
       "source": {
         "engine": "browser",
-        "url": "https://on.orf.at/live?channel=orf2"
+        "provider": "orf",
+        "channel": "orf2"
       },
       "thumbnail": null,
       "symbol": null,

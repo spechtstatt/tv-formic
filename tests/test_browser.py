@@ -19,7 +19,7 @@ class FakeFirefoxSession:
 
     def connect(self): pass
     def open_stream(self, url): self.urls.append(url)
-    def inspect_video(self): return self.videos
+    def inspect_video(self, provider_observer=None): return self.videos
     def focus_player(self, max_tabs): return self.focus_result
     def send_key(self, key): self.keys_sent.append(key)
     def present_stream(self): self.presented += 1
@@ -53,7 +53,8 @@ class BrowserPlayerTests(unittest.TestCase):
                                     startup_timeout=10, progress_timeout=4)
 
     def test_orf_autoplay_prompt_sends_space_and_fullscreen_keys_then_verifies_video(self):
-        source = {'engine': 'browser', 'url': 'https://on.orf.at/live?channel=orf1'}
+        source = {'engine': 'browser', 'url': 'https://on.orf.at/live?channel=orf1',
+                  'browser_policy': 'orf'}
         self.player.play(source)
         self.assertEqual(self.session.urls, [source['url']])
         self.assertEqual(self.player.status(), PlaybackStatus('loading'))
@@ -80,7 +81,8 @@ class BrowserPlayerTests(unittest.TestCase):
         self.assertEqual(self.player.status(), PlaybackStatus('unavailable', 'browser_media_error'))
 
     def test_orf_unfocused_player_fails_without_sending_play_keys(self):
-        self.player.play({'engine': 'browser', 'url': 'https://on.orf.at/live?channel=orf2'})
+        self.player.play({'engine': 'browser', 'url': 'https://on.orf.at/live?channel=orf2',
+                          'browser_policy': 'orf'})
         self.session.videos = {'videos': [{'readyState': 1, 'paused': True,
                                            'error': False, 'currentTime': 0}],
                                'autoplayPrompt': True}
