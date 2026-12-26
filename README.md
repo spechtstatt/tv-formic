@@ -60,6 +60,8 @@ Install `geckodriver` and keep it available on `PATH`. Start tv-formic in the sa
 
 For a single X11 display, install `x11-xserver-utils` to provide `xrandr`. When a browser channel is selected, tv-formic attempts to create a virtual monitor matching the connected display, prepares playback there and moves the player to the real display. It removes its virtual monitor and restores the original framebuffer on normal shutdown. If XRandR is unavailable, the configuration is unsupported, or multiple physical displays are connected, it uses the regular browser view. The staging approach remains experimental; changing display connections while tv-formic runs and unclean termination have not been verified.
 
+For automatic mouse pointer hiding on X11, install Ubuntu's `unclutter` package, which provides `unclutter-classic`. In direct mode tv-formic starts it for the local display and stops its own process on shutdown. The pointer disappears after two seconds without movement and returns when moved. MPV uses the same idle timeout. If the utility is unavailable, playback continues normally and the pointer may remain visible.
+
 ## Configuration and translation
 
 Edit a copy of [config/channels.json](config/channels.json) and pass it with `--config`. `language` is `fr` or `de`; missing or unsupported values fall back to French, with a warning for unsupported values. Interface strings are in [tvformic/i18n.py](tvformic/i18n.py); channel names and provider pages are not translated automatically. Restart the server after changing the file.
