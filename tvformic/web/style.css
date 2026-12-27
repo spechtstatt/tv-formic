@@ -341,16 +341,11 @@ h1 {
   height:100%;
   object-fit:contain
 }
-.player.loading .player-art::before {
-  content:'';
-  position:absolute;
-  inset:0;
-  z-index:1;
-  background:#000;
-  opacity:0;
-  will-change:opacity;
-  animation:artwork-dim 3.4s linear both;
-  pointer-events:none
+.player.loading .player-art img,
+.player.loading .player-art .custom-art {
+  filter:brightness(1);
+  will-change:filter;
+  animation:artwork-dim 1.4s ease 2s both
 }
 .player.loading .player-art {
   margin-bottom:22px
@@ -368,7 +363,6 @@ h1 {
   border-radius:50%;
   box-shadow:0 2px 12px #0009;
   opacity:0;
-  z-index:2;
   animation:progress-fade-in .45s ease 3.45s forwards,
     player-overlay-spin .9s linear 3.9s infinite;
   pointer-events:none
@@ -396,8 +390,8 @@ h1 {
   to { transform:translate(-50%,-50%) rotate(360deg) }
 }
 @keyframes artwork-dim {
-  0%, 58.8235% { opacity:0; animation-timing-function:ease }
-  100% { opacity:.58 }
+  from { filter:brightness(1) }
+  to { filter:brightness(.42) }
 }
 @keyframes progress-fade-in {
   to { opacity:1 }
@@ -408,7 +402,8 @@ h1 {
 @media(prefers-reduced-motion:reduce) {
   .player.loading .player-mark,
   .player.loading .player-art::after { animation:progress-fade-in .45s ease 3.45s forwards }
-  .player.loading .player-art::before { animation:artwork-dim 3.4s linear both }
+  .player.loading .player-art img,
+  .player.loading .player-art .custom-art { animation:artwork-dim 1.4s ease 2s both }
   .player.loading .player-label { animation:loading-copy-in .35s ease 3.95s forwards }
 }
 .player-label {

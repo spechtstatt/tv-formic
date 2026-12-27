@@ -27,6 +27,9 @@ fi
 if [ -n "$XRANDR" ]; then
     "$XRANDR" --auto || echo 'Could not automatically activate a connected display mode' >&2
 fi
+cd "$APP_ROOT"
+"$PYTHON" -m tvformic.virtual_display prepare-session ||
+    echo 'Could not preallocate the browser staging display; using fallback playback' >&2
 "$PYTHON" "$APP_ROOT/tools/futro-test-lab/display.py" keep-awake ||
     echo 'Could not disable X11 screen blanking/DPMS for this session' >&2
 
@@ -44,7 +47,6 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 0' HUP INT TERM
 
-cd "$APP_ROOT"
 "$PYTHON" -m tvformic --mode direct \
     --config "$APP_ROOT/config/channels.json" \
     --magenta-mapping "$APP_ROOT/config/magenta-channels.experimental.json" \

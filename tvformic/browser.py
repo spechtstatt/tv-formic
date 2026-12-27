@@ -401,10 +401,9 @@ class FirefoxSession:
                         except BrowserControlError:
                             pass
             finally:
-                # The staging monitor expands Xorg's framebuffer. Restore the
-                # physical display whenever provider playback ends, including
-                # failures, so the dashboard is not left centered off-screen.
-                self._virtual_display.close()
+                # Keep the session's staging geometry allocated between
+                # playback attempts. Creating/removing it on every channel
+                # switch briefly changes the X root framebuffer.
                 self.staging = False
                 self._stage_geometry = None
                 try:

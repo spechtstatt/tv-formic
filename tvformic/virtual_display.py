@@ -60,6 +60,21 @@ class VirtualDisplay:
             LOG.warning('Virtual display could not be configured; using the regular browser view')
             return None
 
+    def prepare_for_session(self):
+        """Allocate the staging area before the user selects a channel."""
+        if not self.executable or not os.environ.get('DISPLAY'):
+            return None
+        try:
+            query = self._run('--query')
+            outputs = re.findall(r'^\S+ connected (?:primary )?(\d+)x(\d+)\+(\d+)\+(\d+)', query, re.M)
+            if len(outputs) != 1:
+                return None
+            _, _, x, y = map(int, outputs[0])
+            return self.prepare({'x': x, 'y': y})
+        except (OSError, subprocess.SubprocessError, ValueError):
+            LOG.warning('Virtual display could not be prepared for this TV session')
+            return None
+
     def close(self):
         if not self.owned:
             return
@@ -69,3 +84,16 @@ class VirtualDisplay:
             self._run('--fb', f'{self.original_size[0]}x{self.original_size[1]}')
         except (OSError, subprocess.SubprocessError):
             LOG.warning('Could not restore the X display geometry')
+
+
+if __name__ == '__main__':
+    import sys
+
+    if sys.argv[1:] != ['prepare-session']:
+        raise SystemExit('usage: python -m tvformic.virtual_display prepare-session')
+    display = VirtualDisplay()
+    geometry = display.prepare_for_session()
+    if geometry is None:
+        print('Staging display unavailable; browser playback will use the normal view')
+    else:
+        print('Staging display ready for the TV session')
