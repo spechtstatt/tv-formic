@@ -380,37 +380,26 @@ class FirefoxSession:
             with self._lock:
                 self._request('POST', '/window', {'handle': self.dashboard_handle})
 
-    def close_stream(self):
+    def close_stream(self, *, show_dashboard=True):
         with self._lock:
             handle = self.stream_handle
             self.stream_handle = None
             try:
                 if handle and self.session_id:
                     try:
-                        if self.staging and self._stage_geometry:
-                            self._request('POST', '/window', {'handle': handle})
-                            try:
-                                self._request('POST', '/window/rect', self._stage_geometry[0])
-                            except BrowserControlError:
-                                pass
-                        self.focus_dashboard()
-                        try:
-                            self._request('POST', '/execute/async', {
-                                'script': r"""
-                                  const done = arguments[arguments.length - 1];
-                                  if (typeof window.tvFormicReturnToDashboard !== 'function') {
-                                    done(false);
-                                    return;
-                                  }
-                                  window.tvFormicReturnToDashboard().then(done, () => done(false));
-                                """, 'args': []
-                            })
-                        except BrowserControlError:
-                            pass
                         self._request('POST', '/window', {'handle': handle})
                         self._request('DELETE', '/window')
                     except BrowserControlError:
                         pass
+                    if show_dashboard:
+                        try:
+                            self.focus_dashboard()
+                            self._request('POST', '/execute/sync', {
+                                'script': 'return window.tvFormicShowDashboard?.() || false;',
+                                'args': []
+                            })
+                        except BrowserControlError:
+                            pass
             finally:
                 # The staging monitor expands Xorg's framebuffer. Restore the
                 # physical display whenever provider playback ends, including
@@ -451,9 +440,63 @@ class _X11KeyEvent(ctypes.Structure):
                 ('same_screen', ctypes.c_int)]
 
 
+class _X11ClientData(ctypes.Union):
+    _fields_ = [('b', ctypes.c_char * 20), ('s', ctypes.c_short * 10),
+                ('l', ctypes.c_long * 5)]
+
+
+class _X11ClientMessage(ctypes.Structure):
+    _fields_ = [('type', ctypes.c_int), ('serial', ctypes.c_ulong),
+                ('send_event', ctypes.c_int), ('display', ctypes.c_void_p),
+                ('window', ctypes.c_ulong), ('message_type', ctypes.c_ulong),
+                ('format', ctypes.c_int), ('data', _X11ClientData)]
+
+
 class _X11Event(ctypes.Union):
     _fields_ = [('type', ctypes.c_int), ('key', _X11KeyEvent),
+                ('client', _X11ClientMessage),
                 ('pad', ctypes.c_long * 24)]
+
+
+def _active_x11_window(display_name):
+    """Return the active top-level X11 window, if an EWMH window manager is present."""
+    x11 = ctypes.CDLL('libX11.so.6')
+    x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+    x11.XOpenDisplay.restype = ctypes.c_void_p
+    x11.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+    x11.XDefaultRootWindow.restype = ctypes.c_ulong
+    x11.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+    x11.XInternAtom.restype = ctypes.c_ulong
+    x11.XGetWindowProperty.argtypes = [
+        ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_long,
+        ctypes.c_long, ctypes.c_int, ctypes.c_ulong,
+        ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_int),
+        ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_ulong),
+        ctypes.POINTER(ctypes.c_void_p)]
+    x11.XGetWindowProperty.restype = ctypes.c_int
+    x11.XFree.argtypes = [ctypes.c_void_p]
+    display = x11.XOpenDisplay(display_name.encode())
+    if not display:
+        return None
+    try:
+        root = x11.XDefaultRootWindow(display)
+        atom = x11.XInternAtom(display, b'_NET_ACTIVE_WINDOW', 0)
+        actual_type = ctypes.c_ulong()
+        actual_format = ctypes.c_int()
+        count = ctypes.c_ulong()
+        remaining = ctypes.c_ulong()
+        value = ctypes.c_void_p()
+        status = x11.XGetWindowProperty(
+            display, root, atom, 0, 1, 0, 0,
+            ctypes.byref(actual_type), ctypes.byref(actual_format),
+            ctypes.byref(count), ctypes.byref(remaining), ctypes.byref(value))
+        if status != 0 or actual_format.value != 32 or not count.value or not value:
+            return None
+        return int(ctypes.cast(value, ctypes.POINTER(ctypes.c_ulong)).contents.value)
+    finally:
+        if 'value' in locals() and value:
+            x11.XFree(value)
+        x11.XCloseDisplay(display)
 
 
 class X11RemoteKeys:
@@ -466,6 +509,7 @@ class X11RemoteKeys:
 
     def __init__(self, display=None):
         self.display_name = display or os.environ.get('DISPLAY')
+        self._dashboard_window = None
         self._thread = None
         self._stop = threading.Event()
         self._ready = threading.Event()
@@ -481,6 +525,11 @@ class X11RemoteKeys:
                 raise BrowserControlError('previous remote-key capture did not stop')
         if not self.display_name:
             raise BrowserControlError('X11 display is required for local remote keys')
+        if self._dashboard_window is None:
+            try:
+                self._dashboard_window = _active_x11_window(self.display_name)
+            except OSError:
+                self._dashboard_window = None
         self._stop.clear()
         self._ready.clear()
         self._error = None
@@ -525,6 +574,11 @@ class X11RemoteKeys:
         x11.XConnectionNumber.restype = ctypes.c_int
         x11.XNextEvent.argtypes = [ctypes.c_void_p, ctypes.POINTER(_X11Event)]
         x11.XCloseDisplay.argtypes = [ctypes.c_void_p]
+        x11.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+        x11.XInternAtom.restype = ctypes.c_ulong
+        x11.XSendEvent.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int,
+                                   ctypes.c_long, ctypes.POINTER(_X11Event)]
+        x11.XSendEvent.restype = ctypes.c_int
         root = x11.XDefaultRootWindow(display)
         grabs = []
         try:
@@ -556,6 +610,9 @@ class X11RemoteKeys:
                 if key_name and self._callback:
                     try:
                         self._callback(self._ACTIONS[key_name])
+                        if (self._ACTIONS[key_name] in ('back', 'menu', 'home') and
+                                self._dashboard_window):
+                            self._activate_dashboard(x11, display, root)
                     except Exception:
                         _LOG.exception('Remote-key action failed')
         except Exception as exc:
@@ -566,6 +623,21 @@ class X11RemoteKeys:
                 x11.XUngrabKey(display, code, modifiers, root)
             x11.XFlush(display)
             x11.XCloseDisplay(display)
+
+    def _activate_dashboard(self, x11, display, root):
+        """Raise the retained dashboard without waiting for browser cleanup."""
+        event = _X11Event()
+        event.client.type = 33  # ClientMessage
+        event.client.send_event = 1
+        event.client.display = display
+        event.client.window = self._dashboard_window
+        event.client.message_type = x11.XInternAtom(display, b'_NET_ACTIVE_WINDOW', 0)
+        event.client.format = 32
+        event.client.data.l[0] = 1  # Application activation request
+        event.client.data.l[1] = 0  # CurrentTime
+        mask = (1 << 20) | (1 << 19)  # SubstructureRedirect/Notify
+        x11.XSendEvent(display, root, 0, mask, ctypes.byref(event))
+        x11.XFlush(display)
 
 
 class FirefoxPlayer:
@@ -641,7 +713,7 @@ class FirefoxPlayer:
             raise BrowserControlError('Magenta sign-in page is available for manual completion') from exc
 
     def return_to_dashboard(self):
-        self._close_stream()
+        self._close_stream(show_dashboard=True)
         self._status = PlaybackStatus('stopped')
 
     def play(self, source):
@@ -649,7 +721,9 @@ class FirefoxPlayer:
         if not isinstance(url, str) or urlsplit(url).scheme not in ('http', 'https'):
             self._status = PlaybackStatus('unavailable', 'invalid_source')
             return
-        self.stop()
+        self._token += 1
+        self._close_stream(show_dashboard=False)
+        self._status = PlaybackStatus('stopped')
         self._source = dict(source)
         policy_name = self._source.get('browser_policy')
         self._policy = self._policies.get(policy_name, self._generic_policy)
@@ -676,16 +750,16 @@ class FirefoxPlayer:
             self._status = PlaybackStatus('loading')
         except (BrowserControlError, OSError) as exc:
             _LOG.warning('Official browser playback could not start: %s', exc)
-            self._close_stream()
+            self._close_stream(show_dashboard=False)
             self._status = PlaybackStatus('unsupported', 'browser_control_unavailable')
 
-    def _close_stream(self):
+    def _close_stream(self, *, show_dashboard=True):
         try:
             self._keys.stop()
         except Exception:
             pass
         if self._session is not None:
-            self._session.close_stream()
+            self._session.close_stream(show_dashboard=show_dashboard)
 
     def status(self):
         if self._status.state not in ('loading', 'playing', 'manual') or self._session is None:
@@ -804,7 +878,7 @@ class FirefoxPlayer:
 
     def stop(self):
         self._token += 1
-        self._close_stream()
+        self._close_stream(show_dashboard=True)
         self._status = PlaybackStatus('stopped')
 
     def is_current_event(self, token):

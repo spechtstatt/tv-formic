@@ -23,7 +23,7 @@ class FakeFirefoxSession:
     def focus_player(self, max_tabs): return self.focus_result
     def send_key(self, key): self.keys_sent.append(key)
     def present_stream(self): self.presented += 1
-    def close_stream(self):
+    def close_stream(self, *, show_dashboard=True):
         self.closed_tabs += 1
         self.dashboard_focused += 1
     def close(self): self.closed = True

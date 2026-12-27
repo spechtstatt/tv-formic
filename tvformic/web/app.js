@@ -185,18 +185,24 @@
     }
   }
 
-  window.tvFormicReturnToDashboard = async () => {
-    try {
-      const response = await fetch('/api/state', {cache: 'no-store'});
-      if (!response.ok) return false;
-      const next = await response.json();
-      if (next.view !== 'menu') return false;
-      state = next;
-      render();
-      return true;
-    } catch (_) {
-      return false;
-    }
+  window.addEventListener('focus', () => {
+    if (state?.view === 'playing') refresh();
+  });
+
+  window.tvFormicShowDashboard = () => {
+    if (!state) return false;
+    state = {
+      ...state,
+      view: 'menu',
+      playback_state: 'stopped',
+      playback_error: null,
+      channels: state.channels.map(channel => ({
+        ...channel,
+        status: channel.status === 'loading' ? 'available' : channel.status,
+      })),
+    };
+    render();
+    return true;
   };
 
   function send(action) {
