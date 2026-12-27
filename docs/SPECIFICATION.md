@@ -6,7 +6,7 @@ Status: working specification, 2026-12-23. This describes the desired system; it
 
 tv-formic provides simple, reliable television on a Linux device for a person who should not have to understand inputs, providers, browsers or error messages. It is designed first for the intended user's actual television and remote, including visual, motor and cognitive accessibility. A small, dependable selection of familiar channels matters more than a large catalogue.
 
-French is the primary language for the television user interface; German is useful for administration and development. Text shall be large, legible and high contrast, with clear focus and predictable navigation. Normal viewing must not expose desktop controls or technical error messages. Core local control must continue to work if the remote administration service or an external directory is unavailable; individual channels still depend on their providers, connectivity and rights.
+The user interface shall support multiple languages, selectable through a simple configuration setting. French is the default and primary language for the television user interface; German is useful for administration and development. The available translations and fallback for missing translations should be defined during implementation. Text shall be large, legible and high contrast, with clear focus and predictable navigation. Normal viewing must not expose desktop controls or technical error messages. Core local control must continue to work if the remote administration service or an external directory is unavailable; individual channels still depend on their providers, connectivity and rights.
 
 ## Reference environment and scope
 
@@ -21,7 +21,7 @@ Initial channel candidates are ORF 1, ORF 2, ORF III, ARTE Français, France 24 
 - Route keyboard, future IR and web input through shared logical actions and shared state. Input handlers do not depend on a particular player. Unknown or unused keys must not cause confusing or destructive transitions.
 - Treat Home as the primary recovery action: close overlays, leave transient states and return to normal viewing, restarting or selecting a configured fallback channel when needed. Other supported actions should be safe, predictable and help the user return to viewing where appropriate; do not make an arbitrary navigation or volume key unexpectedly change channels.
 - The application can recover only what it controls. Physical TV power, TV volume and input selection require separately verified hardware support. Until available, clearly document that Home cannot guarantee those functions; do not claim that a DisplayPort-to-HDMI cable supplies HDMI-CEC.
-- Keep the display awake during active playback. Optionally blank an idle menu after a configurable interval; the first input wakes the screen without also triggering an unintended action. Define behaviour for paused, loading and failed playback during implementation.
+- Keep the display awake throughout normal television operation, including the channel menu, loading and playback. The default television session shall not blank the screen or use DPMS power-off.
 
 ## Channels, sources and availability
 

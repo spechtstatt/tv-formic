@@ -70,8 +70,28 @@ def wake():
     print('Wake requested')
 
 
+def keep_awake():
+    """Disable X11 screen blanking and DPMS for the current TV session."""
+    lib, d = x11()
+    ext = c.CDLL('libXext.so.6')
+    lib.XSetScreenSaver.argtypes = [c.c_void_p, c.c_int, c.c_int, c.c_int, c.c_int]
+    lib.XSetScreenSaver(d, 0, 0, 0, 0)
+    ext.DPMSCapable.argtypes = [c.c_void_p]
+    ext.DPMSCapable.restype = c.c_int
+    if ext.DPMSCapable(d):
+        ext.DPMSDisable.argtypes = [c.c_void_p]
+        ext.DPMSForceLevel.argtypes = [c.c_void_p, c.c_ushort]
+        ext.DPMSForceLevel(d, 0)
+        ext.DPMSDisable(d)
+    lib.XResetScreenSaver.argtypes = [c.c_void_p]
+    lib.XFlush.argtypes = [c.c_void_p]
+    lib.XResetScreenSaver(d)
+    lib.XFlush(d)
+    print('Disabled X11 screen blanking and DPMS for this session')
+
+
 p = argparse.ArgumentParser(description=__doc__)
-p.add_argument('action', choices=['status','key','screenshot','wake'])
+p.add_argument('action', choices=['status','key','screenshot','wake','keep-awake'])
 p.add_argument('value', nargs='?', help='Key name or screenshot path')
 a = p.parse_args()
 if a.action == 'status':
@@ -82,5 +102,7 @@ elif a.action == 'key':
 elif a.action == 'screenshot':
     if not a.value: p.error('screenshot requires an output path')
     screenshot(Path(a.value))
-else:
+elif a.action == 'wake':
     wake()
+else:
+    keep_awake()

@@ -72,32 +72,54 @@ on purpose.
 1. Use a supported desktop browser and an eligible Magenta Internet
    connection or Magenta mobile tariff. Channel availability also depends on
    the active TV package.
-2. Open the official Magenta TV web app and sign in interactively with Mein
-   Magenta credentials. Do not put credentials in the tv-formic mapping file,
-   source URL, shell arguments, or logs.
-3. If the eventual browser integration uses a dedicated persistent profile,
-   keep that profile private to the application user. Magenta session cookies
-   are sensitive even when the password is not saved. This standalone helper
-   does not create or manage browser profiles or sessions.
-4. Verify one channel at a time: find its exact EPG label, select it in the
+2. Run the command from the tv-formic checkout as the same Linux user that
+   owns the running tv-formic process and Firefox profile:
+
+   ```sh
+   python3 -m tvformic magenta login
+   ```
+
+   It asks for the Mein Magenta username and password in the SSH terminal; the
+   password is not echoed. Do not put credentials in shell arguments, the
+   channel mapping file, environment variables, or logs. tv-formic submits
+   them only to the visible official `https://tv.magenta.at/` sign-in form.
+   The command requires the direct-mode tv-formic service to be running on its
+   default local port and Firefox to be attached with Marionette.
+3. If Firefox's Password Manager asks whether to save or update the login,
+   accept that prompt on the TV screen. tv-formic does not write Firefox's
+   password database itself. Firefox stores passwords in its profile, and
+   session cookies remain sensitive even when the password is not saved. The
+   profile must be the same persistent profile used by the TV service.
+4. If the automatic form flow cannot continue, the official Magenta sign-in
+   page remains visible so a person can finish the login or any extra
+   verification there. When done, return to tv-formic over SSH with:
+
+   ```sh
+   python3 -m tvformic magenta home
+   ```
+
+   Home/Back from the provider browser also returns to the dashboard when a
+   Magenta tile is active. The CLI `home` command is the recovery route for a
+   sign-in launched directly over SSH.
+5. Verify one channel at a time: find its exact EPG label, select it in the
    official player, confirm picture and audio, then record the player URL's
    `channelNumber` as an explicit mapping. Do not infer the player number from
    guide order or the guide label alone. Check regional variants, package
    entitlement, and any customized ordering before adding mappings.
-5. To end the session, use Magenta's logout control in the same browser
+6. To end the session, use Magenta's logout control in the same browser
    profile. To remove the app's local session data, close the browser and
    remove that dedicated profile using the browser's profile-management tools.
    A future launch may require signing in again; expiry and persistence across
    restarts have not been verified here.
 
-tv-formic does not accept or store a Magenta username/password, and there is no
-dedicated `magenta login` command yet. The Futro startup uses the same
-owner-only Firefox profile on each launch, so Firefox can retain its own
-cookies/session. Enter credentials only in Magenta's official sign-in page and
-decline Firefox's password-save prompt if you do not want its password manager
-to store them. An interactive command that opens the official login page and
-returns to the dashboard is tracked in milestone `v0.1.2` (#64); it still needs
-real-account validation.
+The CLI holds the entered values only while submitting the form and does not
+persist them. Firefox can retain its own saved login and session in its
+owner-only profile; the browser can make one submit attempt when that profile
+autofills the official sign-in form. The CLI uses a short-lived, owner-only
+local control token, and the control API listens on loopback only. These flows
+have not yet been validated against an eligible Magenta account. Provider
+changes, extra verification, account eligibility and Firefox's save-password
+prompt may require on-screen interaction.
 
 Playback on Linux, DRM behavior, browser keyboard controls, session
 persistence, channel reordering effects, and account-specific entitlements

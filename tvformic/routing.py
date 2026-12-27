@@ -31,6 +31,34 @@ class DirectPlayerRouter:
         """Register an optional engine after the dashboard URL is known."""
         self.players[engine] = player
 
+    def magenta_login(self, username, password):
+        """Use the already-running Firefox profile for Magenta sign-in."""
+        browser = self.players.get('browser')
+        login = getattr(browser, 'magenta_login', None)
+        if not callable(login):
+            raise RuntimeError('Firefox sign-in is unavailable')
+        self.stop()
+        self._generation += 1
+        token = self._generation
+        self._active = True
+        self._accept_events = True
+        self._active_player = browser
+        setter = getattr(browser, 'set_action_handler', None)
+        if setter:
+            setter(lambda action: self._dispatch_action(action, token))
+        try:
+            return login(username, password)
+        except Exception:
+            self.stop()
+            raise
+
+    def return_to_dashboard(self):
+        browser = self.players.get('browser')
+        return_to_dashboard = getattr(browser, 'return_to_dashboard', None)
+        if callable(return_to_dashboard):
+            return return_to_dashboard()
+        return None
+
     def set_cancellation_check(self, checker):
         setter = getattr(self._active_player, 'set_cancellation_check', None)
         if setter:
