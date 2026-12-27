@@ -158,6 +158,147 @@ class FirefoxSession:
                 self._request('POST', '/window/rect', self._stage_geometry[0])
             self._request('POST', '/url', {'url': url})
 
+    def _find_magenta_control(self, pattern):
+        return self._request('POST', '/execute/sync', {
+            'script': r"""
+              const re = new RegExp(arguments[0], 'i');
+              const visible = el => {
+                const r = el.getBoundingClientRect();
+                return r.width > 0 && r.height > 0 &&
+                  getComputedStyle(el).visibility !== 'hidden' &&
+                  getComputedStyle(el).display !== 'none';
+              };
+              return Array.from(document.querySelectorAll('button,a,[role="button"]'))
+                .find(el => visible(el) &&
+                  re.test((el.innerText || el.getAttribute('aria-label') || '').trim())) || null;
+            """, 'args': [pattern]
+        })
+
+    def _magenta_login_fields(self):
+        return self._request('POST', '/execute/sync', {'script': r"""
+          const visible = el => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && !el.disabled &&
+              getComputedStyle(el).visibility !== 'hidden' &&
+              getComputedStyle(el).display !== 'none';
+          };
+          const inputs = Array.from(document.querySelectorAll('input')).filter(visible);
+          const password = inputs.find(el => el.type === 'password');
+          const username = inputs.find(el => el !== password &&
+            (/username|email|user/i.test([el.name, el.id, el.autocomplete,
+              el.getAttribute('aria-label'), el.placeholder].join(' ')) ||
+             ['email','text','tel'].includes(el.type)));
+          const submit = Array.from(document.querySelectorAll('button,input[type="submit"]'))
+            .find(el => visible(el) && (el.type === 'submit' ||
+              /bestätigen|anmelden|login/i.test(el.innerText || el.value || '')));
+          return username && password && submit ? {
+            username, password, submit,
+            filled: Boolean(username.value && password.value)
+          } : null;
+        """, 'args': []})
+
+    def submit_saved_magenta_login_once(self):
+        """Submit only an already-autofilled official login form, without reading values."""
+        with self._lock:
+            self._require_magenta_origin()
+            fields = self._magenta_login_fields()
+            if not fields or fields.get('filled') is not True:
+                return False
+            self._request('POST', f"/element/{self._element_id(fields['submit'])}/click")
+            return True
+
+    @staticmethod
+    def _element_id(element):
+        if not isinstance(element, dict):
+            raise BrowserControlError('Magenta login form control was not found')
+        value = (element.get('element-6066-11e4-a52e-4f735466cecf') or
+                 element.get('ELEMENT'))
+        if not isinstance(value, str):
+            raise BrowserControlError('Magenta login form control was not found')
+        return value
+
+    def _wait_for_magenta_login_fields(self, timeout=15.0):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            fields = self._magenta_login_fields()
+            if fields:
+                return fields
+            time.sleep(0.25)
+        return None
+
+    def enter_magenta_credentials(self, username, password):
+        """Use Magenta's visible sign-in form; never inspect or log field values."""
+        with self._lock:
+            if not self.stream_handle:
+                self.open_stream('https://tv.magenta.at/')
+            self._request('POST', '/window', {'handle': self.stream_handle})
+            self._require_magenta_origin()
+
+            # The public TV home page has an Anmelden control; a direct player
+            # route first shows an onboarding choice for username/password.
+            if not self._magenta_login_fields():
+                if self._find_magenta_control('anmelden|benutzername\\s+und\\s+passwort'):
+                    self._request('POST', '/execute/sync', {'script': r"""
+                      const re = /anmelden|benutzername\s+und\s+passwort/i;
+                      const visible = el => {
+                        const r = el.getBoundingClientRect();
+                        return r.width > 0 && r.height > 0 &&
+                          getComputedStyle(el).visibility !== 'hidden';
+                      };
+                      const el = Array.from(document.querySelectorAll('button,a,[role="button"]'))
+                        .find(node => visible(node) && re.test(
+                          (node.innerText || node.getAttribute('aria-label') || '').trim()));
+                      if (el) el.click();
+                      return Boolean(el);
+                    """, 'args': []})
+                fields = self._wait_for_magenta_login_fields()
+                if fields is None:
+                    # The first click may open the choice screen; select the
+                    # explicit username/password option, never a guest route.
+                    choice = self._find_magenta_control('benutzername\\s+und\\s+passwort')
+                    if choice:
+                        self._request('POST', '/execute/sync', {'script': r"""
+                          const re = /benutzername\s+und\s+passwort/i;
+                          const visible = el => {
+                            const r = el.getBoundingClientRect();
+                            return r.width > 0 && r.height > 0 &&
+                              getComputedStyle(el).visibility !== 'hidden';
+                          };
+                          const el = Array.from(document.querySelectorAll('button,a,[role="button"]'))
+                            .find(node => visible(node) && re.test(
+                              (node.innerText || node.getAttribute('aria-label') || '').trim()));
+                          if (el) el.click();
+                          return Boolean(el);
+                        """, 'args': []})
+                else:
+                    fields = fields
+            else:
+                fields = self._magenta_login_fields()
+
+            if not fields:
+                fields = self._wait_for_magenta_login_fields()
+            if not fields:
+                raise BrowserControlError('Magenta did not show a supported username/password form')
+
+            self._require_magenta_origin()
+
+            user_id = self._element_id(fields['username'])
+            password_id = self._element_id(fields['password'])
+            submit_id = self._element_id(fields['submit'])
+            for element_id, value in ((user_id, username), (password_id, password)):
+                path = f'/element/{element_id}'
+                self._request('POST', path + '/clear')
+                self._request('POST', path + '/value', {'text': value, 'value': list(value)})
+            self._request('POST', f'/element/{submit_id}/click')
+            return 'submitted'
+
+    def _require_magenta_origin(self):
+        parts = urlsplit(str(self._request('GET', '/url')))
+        host = (parts.hostname or '').lower()
+        if (parts.scheme != 'https' or
+                not (host == 'magenta.at' or host.endswith('.magenta.at'))):
+            raise BrowserControlError('Magenta sign-in page is not on an official HTTPS domain')
+
     def present_stream(self):
         if self.staging:
             with self._lock:
@@ -423,6 +564,7 @@ class FirefoxPlayer:
         self._auto_start_attempted = False
         self._fullscreen_requested_at = None
         self._presented = False
+        self._magenta_saved_login_attempted = False
         self._can_present = lambda: True
 
     def set_action_handler(self, handler):
@@ -435,6 +577,37 @@ class FirefoxPlayer:
 
     def set_cancellation_check(self, checker):
         self._can_present = checker
+
+    def magenta_login(self, username, password):
+        """Open Magenta and submit SSH-prompted credentials in its visible form."""
+        if not isinstance(username, str) or not username.strip() or len(username) > 512:
+            raise ValueError('Magenta username is invalid')
+        if not isinstance(password, str) or not password or len(password) > 2048:
+            raise ValueError('Magenta password is invalid')
+        try:
+            self._token += 1
+            token = self._token
+            self._status = PlaybackStatus('loading')
+            def forward(action):
+                if (token == self._token and self._handler is not None and
+                        self._status.state in ('loading', 'playing', 'manual')):
+                    self._handler(action)
+            self._keys.start(forward)
+            if self._session is None:
+                self._session = self._session_factory()
+                self._session.connect()
+            self._session.open_stream('https://tv.magenta.at/')
+            self._session.present_stream()
+            result = self._session.enter_magenta_credentials(username, password)
+            self._status = PlaybackStatus('manual', 'magenta_login_submitted')
+            return result
+        except (BrowserControlError, OSError) as exc:
+            _LOG.warning('Magenta sign-in setup failed: %s', type(exc).__name__)
+            raise BrowserControlError('Magenta sign-in page is available for manual completion') from exc
+
+    def return_to_dashboard(self):
+        self._close_stream()
+        self._status = PlaybackStatus('stopped')
 
     def play(self, source):
         url = source.get('url')
@@ -464,6 +637,7 @@ class FirefoxPlayer:
             self._auto_start_attempted = False
             self._fullscreen_requested_at = None
             self._presented = False
+            self._magenta_saved_login_attempted = False
             self._status = PlaybackStatus('loading')
         except (BrowserControlError, OSError) as exc:
             _LOG.warning('Official browser playback could not start: %s', exc)
@@ -501,6 +675,28 @@ class FirefoxPlayer:
         elapsed = self._clock() - self._started_at
         decision = self._policy.evaluate(observation if isinstance(observation, dict) else {})
         if decision is not None and decision.status is not None:
+            if (decision.status.state == 'manual' and
+                    decision.status.error == 'provider_access_required' and
+                    not self._magenta_saved_login_attempted):
+                self._magenta_saved_login_attempted = True
+                try:
+                    if self._session.submit_saved_magenta_login_once():
+                        self._status = PlaybackStatus('loading')
+                        return self._status
+                except (BrowserControlError, OSError):
+                    # Preserve the visible manual sign-in fallback.
+                    pass
+            if (decision.status.state == 'manual' and
+                    decision.status.error == 'provider_access_required' and
+                    not self._presented):
+                try:
+                    if not self._can_present():
+                        return PlaybackStatus('stopped')
+                    self._session.present_stream()
+                    self._presented = True
+                except (BrowserControlError, OSError):
+                    self._status = PlaybackStatus('unavailable', 'presentation_failed')
+                    return self._status
             self._status = decision.status
             return self._status
         if autoplay_prompt and not self._auto_start_attempted:

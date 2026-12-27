@@ -20,6 +20,16 @@ A systemd service is installed as `/etc/systemd/system/futro-test-lab.service` a
 
 The [test lab files](../../tools/futro-test-lab/) are a snapshot of the setup used on this machine. The sample service unit still has a machine-specific user, home and `tty2` path and is not an installer. Review and adapt the service and Firefox profile before using them on a new machine. To install the updated session, point the unit's `ExecStart` at `tools/futro-test-lab/session.sh` in the checkout, reload systemd, then restart the service. This interrupts the current graphical session. Test boot and recovery on the new machine before relying on it.
 
+For Magenta sign-in, run `python3 -m tvformic magenta login` over SSH from the
+same checkout and as the same user that runs the graphical service. It prompts
+for the username and hidden password, then submits them through Firefox to the
+official Magenta page. Firefox may ask on the attached display whether to save
+the login; accept there to store it in Firefox's own Password Manager. Use
+`python3 -m tvformic magenta home` over SSH to restore the dashboard afterward.
+The CLI does not store credentials itself, and a provider challenge or save
+prompt can still need interaction on the attached screen. Do not copy the
+Firefox profile or its cookies into the repository.
+
 The local `display.py` uses locally extracted Ubuntu `xdotool` and `libxdo3` packages under `local/`, plus X11 access as the display user. It can inspect the focused window, send keys, wake the screen and capture a screenshot. The original machine's extracted binaries, profile and screenshots are not included. Display access is powerful: it can reveal on-screen information and control the active session. Do not expose X11 over the network; use authorized SSH access. The simple screenshot implementation assumes a 24-bit RGB X11 display, and protected or overlay video may not be capturable.
 
 Xorg screen blanking and DPMS were disabled manually for an earlier session to keep video visible. Those changes were session-specific, not a verified persistent setting. The intended application policy is to keep the screen awake during playback and optionally blank an idle menu, with the first input waking it without activating another action.
