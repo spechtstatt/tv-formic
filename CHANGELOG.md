@@ -4,7 +4,7 @@
 
 ## v0.1.2
 
-- Keep the Futro display in its preferred connected mode and disable X11 screen blanking and DPMS during the TV session.
+- Keep the Futro display in its preferred connected mode, restore it after provider playback, and disable X11 screen blanking and DPMS during the TV session.
 - Add a secure Magenta sign-in and session recovery path through the persistent Firefox profile.
 
 ## v0.1.1

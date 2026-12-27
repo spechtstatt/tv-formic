@@ -376,17 +376,24 @@ class FirefoxSession:
         with self._lock:
             handle = self.stream_handle
             self.stream_handle = None
-            if not handle or not self.session_id:
-                return
             try:
-                self._request('POST', '/window', {'handle': handle})
-                self._request('DELETE', '/window')
-            except BrowserControlError:
-                pass
-            try:
-                self.focus_dashboard()
-            except BrowserControlError:
-                pass
+                if handle and self.session_id:
+                    try:
+                        self._request('POST', '/window', {'handle': handle})
+                        self._request('DELETE', '/window')
+                    except BrowserControlError:
+                        pass
+                    try:
+                        self.focus_dashboard()
+                    except BrowserControlError:
+                        pass
+            finally:
+                # The staging monitor expands Xorg's framebuffer. Restore the
+                # physical display whenever provider playback ends, including
+                # failures, so the dashboard is not left centered off-screen.
+                self._virtual_display.close()
+                self.staging = False
+                self._stage_geometry = None
 
     def close(self):
         """Stop only geckodriver; do not quit the user's Firefox session."""
