@@ -186,7 +186,23 @@
   }
 
   window.addEventListener('focus', () => {
-    if (state?.view === 'playing') refresh();
+    if (state?.view !== 'playing') return;
+    // The dashboard window can be raised before the provider window is
+    // destroyed. Read the local controller state before Firefox paints the
+    // stale loading card; this also picks up a channel change made by the
+    // global remote-key handler while this page was unfocused.
+    try {
+      const request = new XMLHttpRequest();
+      request.open('GET', '/api/state', false);
+      request.send();
+      if (request.status === 200) {
+        const next = JSON.parse(request.responseText);
+        if (!pendingCount) state = next;
+        render();
+        return;
+      }
+    } catch (_) {}
+    refresh();
   });
 
   window.tvFormicShowDashboard = () => {
