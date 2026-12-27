@@ -110,6 +110,8 @@
       return;
     }
 
+    els.player.classList.remove('loading', 'unavailable');
+    els.playerA11y.textContent = '';
     els.title.textContent = strings.title;
     els.modeLabel.hidden = state.mode !== 'simulation';
     els.modeLabel.textContent = strings.simulated;
@@ -182,6 +184,20 @@
       setTimeout(refresh, state?.view === 'playing' ? 250 : 1000);
     }
   }
+
+  window.tvFormicReturnToDashboard = async () => {
+    try {
+      const response = await fetch('/api/state', {cache: 'no-store'});
+      if (!response.ok) return false;
+      const next = await response.json();
+      if (next.view !== 'menu') return false;
+      state = next;
+      render();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  };
 
   function send(action) {
     pendingCount++;

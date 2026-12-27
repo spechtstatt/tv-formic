@@ -149,6 +149,14 @@ class FirefoxSession:
             dashboard = self._request('GET', '/window/rect')
             self._stage_geometry = self._virtual_display.prepare(dashboard)
             self.staging = self._stage_geometry is not None
+            if self.staging:
+                # XRandR grows the root framebuffer for staging. Keep the
+                # dashboard window at the physical output size so its loading
+                # view does not briefly reflow across the combined desktop.
+                try:
+                    self._request('POST', '/window/rect', dashboard)
+                except BrowserControlError:
+                    _LOG.debug('Could not retain dashboard geometry while staging')
             result = self._request('POST', '/window/new', {'type': 'window' if self.staging else 'tab'})
             self.stream_handle = result.get('handle') if isinstance(result, dict) else None
             if not self.stream_handle:
@@ -379,12 +387,28 @@ class FirefoxSession:
             try:
                 if handle and self.session_id:
                     try:
+                        if self.staging and self._stage_geometry:
+                            self._request('POST', '/window', {'handle': handle})
+                            try:
+                                self._request('POST', '/window/rect', self._stage_geometry[0])
+                            except BrowserControlError:
+                                pass
+                        self.focus_dashboard()
+                        try:
+                            self._request('POST', '/execute/async', {
+                                'script': r"""
+                                  const done = arguments[arguments.length - 1];
+                                  if (typeof window.tvFormicReturnToDashboard !== 'function') {
+                                    done(false);
+                                    return;
+                                  }
+                                  window.tvFormicReturnToDashboard().then(done, () => done(false));
+                                """, 'args': []
+                            })
+                        except BrowserControlError:
+                            pass
                         self._request('POST', '/window', {'handle': handle})
                         self._request('DELETE', '/window')
-                    except BrowserControlError:
-                        pass
-                    try:
-                        self.focus_dashboard()
                     except BrowserControlError:
                         pass
             finally:
@@ -394,6 +418,10 @@ class FirefoxSession:
                 self._virtual_display.close()
                 self.staging = False
                 self._stage_geometry = None
+                try:
+                    self.focus_dashboard()
+                except BrowserControlError:
+                    pass
 
     def close(self):
         """Stop only geckodriver; do not quit the user's Firefox session."""

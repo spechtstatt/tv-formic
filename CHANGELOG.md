@@ -4,6 +4,7 @@
 
 ## v0.1.2
 
+- Keep the dashboard at the connected display geometry during browser staging and refresh it to the channel grid before returning from playback.
 - Keep the Futro display in its preferred connected mode, restore it after provider playback, and disable X11 screen blanking and DPMS during the TV session.
 - Add a secure Magenta sign-in and session recovery path through the persistent Firefox profile.
 
