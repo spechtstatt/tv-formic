@@ -84,10 +84,35 @@ while :; do
     APP_STATE=$(process_state "$APP_PID")
     FIREFOX_STATE=$(process_state "$FIREFOX_PID")
     if [ "$APP_STATE" = Z ] || [ "$APP_STATE" = X ]; then
-        echo 'tv-formic server exited; restarting the Futro test session' >&2
-        kill "$FIREFOX_PID" 2>/dev/null || true
-        wait "$FIREFOX_PID" 2>/dev/null || true
-        exit 1
+        wait "$APP_PID" 2>/dev/null || true
+        echo 'tv-formic server exited; restarting it while keeping Firefox open' >&2
+        sleep 1
+        "$PYTHON" -m tvformic --mode direct \
+            --config "$APP_ROOT/config/channels.json" \
+            --magenta-mapping "$APP_ROOT/config/magenta-channels.experimental.json" \
+            --port "$PORT" &
+        APP_PID=$!
+        ready=0
+        attempt=0
+        while [ "$attempt" -lt 50 ]; do
+            if ! kill -0 "$APP_PID" 2>/dev/null; then
+                wait "$APP_PID" 2>/dev/null || true
+                break
+            fi
+            if curl --silent --fail "$BASE_URL/api/state" >/dev/null; then
+                ready=1
+                break
+            fi
+            attempt=$((attempt + 1))
+            sleep 0.1
+        done
+        if [ "$ready" -ne 1 ]; then
+            echo 'tv-formic server could not recover; restarting the Futro test session' >&2
+            kill "$FIREFOX_PID" 2>/dev/null || true
+            wait "$FIREFOX_PID" 2>/dev/null || true
+            exit 1
+        fi
+        continue
     fi
     if [ "$FIREFOX_STATE" = Z ] || [ "$FIREFOX_STATE" = X ]; then
         break
