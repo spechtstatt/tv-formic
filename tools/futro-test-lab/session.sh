@@ -8,6 +8,10 @@ PORT=${TVFORMIC_PORT:-8765}
 PYTHON=${TVFORMIC_PYTHON:-python3}
 FIREFOX=${TVFORMIC_FIREFOX:-firefox}
 BASE_URL="http://127.0.0.1:$PORT/"
+XRANDR=${TVFORMIC_XRANDR:-$(command -v xrandr || true)}
+if [ -z "$XRANDR" ] && [ -x "$HOME/.local/bin/xrandr" ]; then
+    XRANDR="$HOME/.local/bin/xrandr"
+fi
 
 if [ ! -f "$APP_ROOT/config/channels.json" ] ||
    [ ! -f "$APP_ROOT/config/magenta-channels.experimental.json" ]; then
@@ -17,6 +21,14 @@ fi
 if [ -d "$PROFILE" ]; then
     chmod 700 "$PROFILE"
 fi
+
+# Xorg may start with a 1024x768 framebuffer and no active connector mode.
+# `--auto` selects a preferred mode from the connected display's EDID.
+if [ -n "$XRANDR" ]; then
+    "$XRANDR" --auto || echo 'Could not automatically activate a connected display mode' >&2
+fi
+"$PYTHON" "$APP_ROOT/tools/futro-test-lab/display.py" keep-awake ||
+    echo 'Could not disable X11 screen blanking/DPMS for this session' >&2
 
 openbox &
 OPENBOX_PID=$!
