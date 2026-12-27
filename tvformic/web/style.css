@@ -343,7 +343,9 @@ h1 {
 }
 .player.loading .player-art img,
 .player.loading .player-art .custom-art {
-  animation:artwork-dim 1.4s ease 2s forwards
+  filter:brightness(1);
+  will-change:filter;
+  animation:artwork-dim 1.4s ease 2s both
 }
 .player.loading .player-art {
   margin-bottom:22px
@@ -388,6 +390,7 @@ h1 {
   to { transform:translate(-50%,-50%) rotate(360deg) }
 }
 @keyframes artwork-dim {
+  from { filter:brightness(1) }
   to { filter:brightness(.42) }
 }
 @keyframes progress-fade-in {
@@ -400,7 +403,7 @@ h1 {
   .player.loading .player-mark,
   .player.loading .player-art::after { animation:progress-fade-in .45s ease 3.45s forwards }
   .player.loading .player-art img,
-  .player.loading .player-art .custom-art { animation:artwork-dim 1.4s ease 2s forwards }
+  .player.loading .player-art .custom-art { animation:artwork-dim 1.4s ease 2s both }
   .player.loading .player-label { animation:loading-copy-in .35s ease 3.95s forwards }
 }
 .player-label {
