@@ -475,6 +475,8 @@ def _active_x11_window(display_name):
         ctypes.POINTER(ctypes.c_void_p)]
     x11.XGetWindowProperty.restype = ctypes.c_int
     x11.XFree.argtypes = [ctypes.c_void_p]
+    x11.XCloseDisplay.argtypes = [ctypes.c_void_p]
+    x11.XCloseDisplay.restype = ctypes.c_int
     display = x11.XOpenDisplay(display_name.encode())
     if not display:
         return None

@@ -73,6 +73,27 @@ fi
 
 "$FIREFOX" --no-remote --marionette --profile "$PROFILE" --kiosk "$BASE_URL" &
 FIREFOX_PID=$!
+process_state() {
+    if [ ! -r "/proc/$1/stat" ]; then
+        printf 'X'
+    else
+        sed 's/^.*) //' "/proc/$1/stat" | cut -d' ' -f1
+    fi
+}
+while :; do
+    APP_STATE=$(process_state "$APP_PID")
+    FIREFOX_STATE=$(process_state "$FIREFOX_PID")
+    if [ "$APP_STATE" = Z ] || [ "$APP_STATE" = X ]; then
+        echo 'tv-formic server exited; restarting the Futro test session' >&2
+        kill "$FIREFOX_PID" 2>/dev/null || true
+        wait "$FIREFOX_PID" 2>/dev/null || true
+        exit 1
+    fi
+    if [ "$FIREFOX_STATE" = Z ] || [ "$FIREFOX_STATE" = X ]; then
+        break
+    fi
+    sleep 0.25
+done
 set +e
 wait "$FIREFOX_PID"
 set -e

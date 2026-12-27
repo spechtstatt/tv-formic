@@ -20,7 +20,7 @@ class Controller:
     def __init__(self, config, player: Player, mode: str = "simulation", *,
                  state_store=None, clock=time.monotonic, wall_clock=time.time,
                  status_ttl=3600.0, failure_notice_seconds=4.0,
-                 retry_limit=2, retry_base=1.0):
+                 retry_limit=2, retry_base=1.0, startup_timeout=50.0):
         if not config.channels:
             raise ValueError('At least one channel is required')
         self.config = config
@@ -34,10 +34,12 @@ class Controller:
         self._failure_notice_seconds = failure_notice_seconds
         self._retry_limit = retry_limit
         self._retry_base = retry_base
+        self._startup_timeout = startup_timeout
         self._automatic_retries = 0
         self._retry_due = None
         self.selected_index = self._restored_index()
         self.playing_index: int | None = None
+        self._play_started_at = None
         self.view = 'menu'
         self._states = ['available'] * len(config.channels)
         self._status_checked_at: list[float | None] = [None] * len(config.channels)
@@ -155,6 +157,7 @@ class Controller:
         engine = self.config.channels[index].source.get('engine')
 
         if state == 'playing':
+            self._play_started_at = None
             self._set_channel_state(index, 'available', observed=True)
             self._failure_return_due = None
             self._failure_recorded = False
@@ -162,6 +165,22 @@ class Controller:
             return
 
         if state == 'loading':
+            now = self._clock()
+            if self._play_started_at is None:
+                self._play_started_at = now
+            if (self._play_started_at is not None and
+                    now - self._play_started_at >= self._startup_timeout):
+                try:
+                    self.player.stop()
+                except Exception:
+                    _LOG.warning('Could not stop player after startup timeout', exc_info=True)
+                self._playback = PlaybackStatus('unavailable', 'startup_timeout')
+                self._set_channel_state(index, 'unavailable', observed=True,
+                                        new_failure=not self._failure_recorded)
+                self._failure_recorded = True
+                self._retry_due = None
+                self._failure_return_due = now + self._failure_notice_seconds
+                return
             if self._states[index] != 'unavailable':
                 self._set_channel_state(index, 'loading', observed=True)
             self._retry_due = None
@@ -170,6 +189,7 @@ class Controller:
         # A provider sign-in/onboarding page is a deliberate manual fallback.
         # Keep Firefox visible until the user finishes sign-in or presses Home.
         if state == 'manual' and self._playback.error == 'provider_access_required':
+            self._play_started_at = None
             self._failure_return_due = None
             self._failure_recorded = False
             self._retry_due = None
@@ -207,6 +227,7 @@ class Controller:
         terminal_failure = (state in ('manual', 'unavailable', 'unsupported', 'stopped') or
                             (state == 'unknown' and self._playback.error is not None))
         if terminal_failure:
+            self._play_started_at = None
             error = self._playback.error or 'source_unavailable'
             self._playback = PlaybackStatus('unavailable', error)
             self._set_channel_state(index, 'unavailable', observed=True,
@@ -224,6 +245,7 @@ class Controller:
     def _return_to_dashboard(self):
         self._stop()
         self.playing_index = None
+        self._play_started_at = None
         self._playback = PlaybackStatus('stopped')
         self.view = 'menu'
         self._failure_return_due = None
@@ -232,12 +254,14 @@ class Controller:
         if self.playing_index is not None and self._states[self.playing_index] == 'loading':
             self._set_channel_state(self.playing_index, 'available')
         self.player.stop()
+        self._play_started_at = None
         self._reset_retry_state()
         self._failure_return_due = None
 
     def _play_selected(self):
         self._stop()
         self.playing_index = self.selected_index
+        self._play_started_at = self._clock()
         self._failure_recorded = False
         self._persist_selection()
         self.player.play(self.config.channels[self.selected_index].source)
