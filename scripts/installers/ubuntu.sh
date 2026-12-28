@@ -3,6 +3,15 @@ set -eu
 
 ACTION=$1
 shift
+. /etc/os-release
+if [ "${ID:-}" != ubuntu ]; then
+    echo "Unsupported distribution '${ID:-unknown}'." >&2
+    exit 1
+fi
+case "${VERSION_ID:-}" in
+    22.04|24.04|26.04) ;;
+    *) echo "Unsupported Ubuntu version '${VERSION_ID:-unknown}'. Supported LTS releases: 22.04, 24.04 and 26.04." >&2; exit 1 ;;
+esac
 USER_NAME=
 TTY_NUMBER=7
 ENABLE_SERVICE=0
@@ -32,6 +41,25 @@ run() {
     fi
 }
 
+if [ "$ACTION" = check ]; then
+    printf 'Supported distribution: %s %s\n' "$PRETTY_NAME" "${VERSION_ID:-}"
+    for executable in systemctl apt-get dpkg-query; do
+        if command -v "$executable" >/dev/null 2>&1; then
+            printf '[ok] %s is available\n' "$executable"
+        else
+            printf '[missing] %s\n' "$executable"
+        fi
+    done
+    if [ "$(id -u)" -eq 0 ]; then
+        echo 'Privilege: root is available for installation.'
+    else
+        echo 'Privilege: installation requires sudo/root.'
+    fi
+    echo 'Planned changes: install listed APT packages; create /opt/tv-formic; initialize /etc/tv-formic only when absent; install a disabled systemd TV session.'
+    echo 'APT packages: python3 python3-venv python3-pip xorg xinit openbox firefox mpv x11-xserver-utils curl.'
+    echo 'Preflight complete. Review docs/setup/ubuntu-server.md, then run install with an existing unprivileged user.'
+    exit 0
+fi
 if [ "$ACTION" = uninstall ]; then
     echo 'Uninstall removes the tv-formic service and /opt/tv-formic only.'
     echo 'Configuration under /etc/tv-formic and the user Firefox profile are preserved.'

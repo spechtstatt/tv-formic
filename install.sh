@@ -43,15 +43,12 @@ if [ "${ID:-}" != ubuntu ]; then
     echo "Unsupported distribution '${ID:-unknown}'. This installer currently supports Ubuntu only." >&2
     exit 1
 fi
-if [ "$ACTION" = check ]; then
-    printf 'Supported distribution: %s %s\n' "$PRETTY_NAME" "${VERSION_ID:-}"
-    command -v systemctl >/dev/null 2>&1 || { echo 'systemctl is missing.' >&2; exit 1; }
-    command -v apt-get >/dev/null 2>&1 || { echo 'apt-get is missing.' >&2; exit 1; }
-    echo 'Preflight passed. Run ./install.sh install --user <existing-user> after reviewing docs/setup/ubuntu-server.md.'
-    exit 0
-fi
+case "${VERSION_ID:-}" in
+    22.04|24.04|26.04) ;;
+    *) echo "Unsupported Ubuntu version '${VERSION_ID:-unknown}'. Supported LTS releases: 22.04, 24.04 and 26.04." >&2; exit 1 ;;
+esac
 
-if [ "$(id -u)" -ne 0 ] && [ "$DRY_RUN" -ne 1 ]; then
+if [ "$ACTION" != check ] && [ "$(id -u)" -ne 0 ] && [ "$DRY_RUN" -ne 1 ]; then
     echo 'install and uninstall require root privileges.' >&2
     exit 1
 fi

@@ -1,6 +1,6 @@
 # Ubuntu Server installation
 
-This is the first installer backend. It supports Ubuntu identified by `ID=ubuntu` in `/etc/os-release`; other distributions are rejected. The same `install.sh` entry point is intended to dispatch to additional distribution backends later.
+This is the first installer backend. It supports Ubuntu 22.04, 24.04 and 26.04 LTS, identified by `ID=ubuntu` and `VERSION_ID` in `/etc/os-release`; other distributions and Ubuntu versions are rejected. The same `install.sh` entry point is intended to dispatch to additional distribution backends later.
 
 ## Before installation
 
@@ -19,6 +19,8 @@ sudo ./install.sh install --user <tv-user> --tty 7
 
 Use `sudo ./install.sh install --user <tv-user> --tty 7 --enable-service` only after deciding that the service should start immediately and take over the selected terminal. `--dry-run` prints the planned install or uninstall actions. `./install.sh check` reports the supported distribution and required host tools without making changes.
 
+The preflight reports the supported OS release, whether APT/systemd tools are present, whether root privileges are available, and the planned package, configuration, application, and service changes. Missing packages are installed during `install`; preflight does not run APT or alter the host.
+
 Installation creates `/opt/tv-formic/venv`, installs the checked out project into it, copies the session helpers into `/opt/tv-formic/tools/futro-test-lab`, and installs a systemd unit at `/etc/systemd/system/tv-formic.service`. The unit template is rendered with the selected local user's name and virtual terminal; systemd supplies that user's home directory at runtime.
 
 The installer installs Python, Xorg, xinit, Openbox, Firefox, MPV, xrandr utilities and curl from APT. Ubuntu's package index does not currently list a standard `geckodriver` package, so the installer does not add an unverified repository or fetch a binary. Install a trusted geckodriver release compatible with the installed Firefox and make it available on the session user's `PATH` before using Firefox provider playback. The graphical stack and browser playback have not been verified by this installer on a fresh machine.
@@ -35,6 +37,8 @@ sudo systemctl enable --now tv-formic.service
 ```
 
 Remote service operations may require administrator privileges. For day-to-day inspection and recovery, use `tvf status`, `tvf channels status`, `tvf doctor`, `tvf logs`, `tvf provider login <name>`, `tvf channel retry <id>`, and `tvf playback recover` as the session user.
+
+For `tvf status`, `tvf channels status`, and `tvf config validate`, exit code `0` means the request completed successfully and `1` means the app or local validation returned an error. `tvf doctor` returns `0` when all reported checks are healthy and `1` when a check needs attention. `tvf service` returns systemd's exit code; command-line usage errors return `2`.
 
 Uninstall with `sudo ./install.sh uninstall`. It removes the service unit and `/opt/tv-formic`; it preserves `/etc/tv-formic` and the selected user's Firefox profile. No automatic rollback of installed APT packages is attempted.
 
