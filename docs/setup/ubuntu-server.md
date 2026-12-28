@@ -22,7 +22,7 @@ Use `sudo ./install.sh install --user <tv-user> --tty 7 --enable-service` only a
 
 The preflight reports the supported OS release, whether APT/systemd tools are present, whether root privileges are available, and the planned package, configuration, application, and service changes. Missing packages are installed during `install`; preflight does not run APT or alter the host.
 
-Installation creates `/opt/tv-formic/venv`, installs the checked out project into it, copies the session helpers into `/opt/tv-formic/tools/futro-test-lab`, and installs a systemd unit at `/etc/systemd/system/tv-formic.service`. The unit template is rendered with the selected local user's name and virtual terminal; systemd supplies that user's home directory at runtime. Both install and update build from a temporary copy of the checkout, avoiding root-owned packaging artifacts in the source tree.
+Installation creates `/opt/tv-formic/venv`, installs the checked out project into it, copies the session helpers into `/opt/tv-formic/tools/futro-test-lab`, links `/usr/local/bin/tvf` to the virtual environment's CLI, and installs a systemd unit at `/etc/systemd/system/tv-formic.service`. The unit template is rendered with the selected local user's name and virtual terminal; systemd supplies that user's home directory at runtime. Both install and update build from a temporary copy of the checkout, avoiding root-owned packaging artifacts in the source tree. An existing unrelated `/usr/local/bin/tvf` is left untouched and causes installation/update to stop with an error.
 
 The installer installs Python, Xorg, xinit, Openbox, Firefox, MPV, xrandr utilities and curl from APT. Ubuntu's package index does not currently list a standard `geckodriver` package, so the installer does not add an unverified repository or fetch a binary. Install a trusted geckodriver release compatible with the installed Firefox and make it available on the session user's `PATH` before using Firefox provider playback. The graphical stack and browser playback have not been verified by this installer on a fresh machine.
 
@@ -37,9 +37,9 @@ sudo -u <tv-user> /opt/tv-formic/venv/bin/tvf doctor
 sudo systemctl enable --now tv-formic.service
 ```
 
-The CLI is installed inside the private application virtual environment, not
-system-wide. From SSH, either prefix commands with
-`/opt/tv-formic/venv/bin/` or add that directory to the session user's `PATH`.
+The `tvf` command is available to all users through `/usr/local/bin/tvf`; the
+link targets the application virtual environment. Run it as the TV session
+user so it can access the private control token and provider credentials.
 
 Remote service operations may require administrator privileges. For day-to-day inspection and recovery, use `tvf status`, `tvf channels status`, `tvf doctor`, `tvf logs`, `tvf provider login <name>`, `tvf magenta login`, `tvf magenta home`, `tvf magenta forget`, `tvf channel retry <id>`, and `tvf playback recover` as the session user.
 

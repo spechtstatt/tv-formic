@@ -79,8 +79,8 @@ on purpose.
    tvf magenta login
    ```
 
-   For an `/opt/tv-formic` install, use `/opt/tv-formic/venv/bin/tvf` unless
-   that directory is already on the SSH user's `PATH`.
+   The installer links `tvf` into `/usr/local/bin`; run it as the TV session
+   user so it can access the private local control token.
 
    It asks for the Mein Magenta username and password in the SSH terminal; the
    password is not echoed. Do not put credentials in shell arguments, the

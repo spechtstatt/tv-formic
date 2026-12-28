@@ -30,6 +30,7 @@ case "$TTY_NUMBER" in ''|*[!0-9]*) echo 'TTY must be a positive number.' >&2; ex
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
 APP_ROOT=/opt/tv-formic
 UNIT=/etc/systemd/system/tv-formic.service
+CLI_LINK=/usr/local/bin/tvf
 
 run() {
     if [ "$DRY_RUN" -eq 1 ]; then
@@ -61,6 +62,23 @@ install_from_checkout() {
     )
 }
 
+check_cli_link() {
+    if [ -e "$CLI_LINK" ] || [ -L "$CLI_LINK" ]; then
+        if [ ! -L "$CLI_LINK" ] || [ "$(readlink "$CLI_LINK")" != "$APP_ROOT/venv/bin/tvf" ]; then
+            echo "$CLI_LINK already exists and does not point to this tv-formic installation; leaving it untouched." >&2
+            return 1
+        fi
+    fi
+}
+
+install_cli_link() {
+    check_cli_link
+    install -d -o root -g root -m 0755 /usr/local/bin
+    if [ ! -L "$CLI_LINK" ]; then
+        ln -s "$APP_ROOT/venv/bin/tvf" "$CLI_LINK"
+    fi
+}
+
 if [ "$ACTION" = check ]; then
     printf 'Supported distribution: %s %s\n' "$PRETTY_NAME" "${VERSION_ID:-}"
     for executable in systemctl apt-get dpkg-query; do
@@ -75,7 +93,7 @@ if [ "$ACTION" = check ]; then
     else
         echo 'Privilege: installation requires sudo/root.'
     fi
-    echo 'Planned changes: install listed APT packages; create /opt/tv-formic; initialize /etc/tv-formic only when absent; install a disabled systemd TV session.'
+    echo 'Planned changes: install listed APT packages; create /opt/tv-formic; initialize /etc/tv-formic only when absent; link tvf in /usr/local/bin; install a disabled systemd TV session.'
     echo 'APT packages: python3 python3-venv python3-pip xorg xinit openbox firefox mpv x11-xserver-utils curl.'
     echo 'Preflight complete. Review docs/setup/ubuntu-server.md, then run install with an existing unprivileged user.'
     exit 0
@@ -85,16 +103,19 @@ if [ "$ACTION" = update ]; then
         echo "No tv-formic installation found at $APP_ROOT; run install first." >&2
         exit 1
     fi
+    check_cli_link
     echo "Update tv-formic in $APP_ROOT from $ROOT. No APT packages or /etc/tv-formic configuration will be changed."
     if [ "$DRY_RUN" -eq 1 ]; then
         printf '+ stage a clean copy of %s under /tmp\n' "$ROOT"
         printf '+ %s install --no-deps --force-reinstall <staged-checkout>\n' "$APP_ROOT/venv/bin/pip"
         printf '+ refresh %s/tools/futro-test-lab session helpers\n' "$APP_ROOT"
+        printf '+ link %s to %s/venv/bin/tvf\n' "$CLI_LINK" "$APP_ROOT"
         printf '+ restart tv-formic.service only if it is active\n'
         exit 0
     fi
 
     install_from_checkout "$APP_ROOT/venv/bin/pip" yes
+    install_cli_link
     install -d -o root -g root -m 0755 "$APP_ROOT/tools/futro-test-lab"
     install -o root -g root -m 0755 "$ROOT/tools/futro-test-lab/session.sh" "$APP_ROOT/tools/futro-test-lab/session.sh"
     install -o root -g root -m 0644 "$ROOT/tools/futro-test-lab/display.py" "$APP_ROOT/tools/futro-test-lab/display.py"
@@ -110,6 +131,9 @@ if [ "$ACTION" = uninstall ]; then
     echo 'Uninstall removes the tv-formic service and /opt/tv-formic only.'
     echo 'Configuration under /etc/tv-formic, the user Firefox profile and local Magenta credential file are preserved.'
     run systemctl disable --now tv-formic.service 2>/dev/null || true
+    if [ -L "$CLI_LINK" ] && [ "$(readlink "$CLI_LINK")" = "$APP_ROOT/venv/bin/tvf" ]; then
+        run rm -f "$CLI_LINK"
+    fi
     run rm -f "$UNIT"
     run systemctl daemon-reload
     run rm -rf "$APP_ROOT"
@@ -122,6 +146,7 @@ if [ -z "$USER_NAME" ] || ! id "$USER_NAME" >/dev/null 2>&1; then
 fi
 USER_ID=$(id -u "$USER_NAME")
 [ "$USER_ID" -ne 0 ] || { echo 'The TV session user must not be root.' >&2; exit 2; }
+check_cli_link
 if [ "$ACTION" != install ]; then echo "Unknown action: $ACTION" >&2; exit 2; fi
 
 echo "Ubuntu installer plan: $USER_NAME, tty$TTY_NUMBER, app at $APP_ROOT."
@@ -129,6 +154,7 @@ echo 'Packages: python3, python3-venv, python3-pip, xorg, xinit, openbox, firefo
 if [ "$DRY_RUN" -eq 1 ]; then
     printf '+ apt-get install -y python3 python3-venv python3-pip xorg xinit openbox firefox mpv x11-xserver-utils curl\n'
     printf '+ create %s and a Python virtual environment\n' "$APP_ROOT"
+    printf '+ link %s to %s/venv/bin/tvf\n' "$CLI_LINK" "$APP_ROOT"
     printf '+ install tv-formic from %s\n' "$ROOT"
     printf '+ render and install %s\n' "$UNIT"
     [ "$ENABLE_SERVICE" -eq 0 ] || printf '+ systemctl enable --now tv-formic.service\n'
@@ -141,7 +167,8 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y \
     x11-xserver-utils curl
 install -d -o root -g root -m 0755 "$APP_ROOT" /etc/tv-formic
 python3 -m venv "$APP_ROOT/venv"
-    install_from_checkout "$APP_ROOT/venv/bin/pip"
+install_from_checkout "$APP_ROOT/venv/bin/pip"
+install_cli_link
 install -d -o root -g root -m 0755 "$APP_ROOT/tools/futro-test-lab"
 install -o root -g root -m 0755 "$ROOT/tools/futro-test-lab/session.sh" "$APP_ROOT/tools/futro-test-lab/session.sh"
 install -o root -g root -m 0644 "$ROOT/tools/futro-test-lab/display.py" "$APP_ROOT/tools/futro-test-lab/display.py"

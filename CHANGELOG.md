@@ -4,6 +4,7 @@
 
 - Allow the Ubuntu installer to run on 26.10, while documenting that release as not yet validated on a clean install.
 - Add a lightweight installer update command that skips APT and restarts the TV service only when active.
+- Link the installed `tvf` CLI into `/usr/local/bin` and remove only that link on uninstall.
 - Store Magenta credentials in an owner-only local file and try them automatically once when a channel requires sign-in.
 
 ## v0.1.2
