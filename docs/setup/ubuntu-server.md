@@ -1,6 +1,6 @@
 # Ubuntu Server installation
 
-This is the first installer backend. It supports Ubuntu 22.04, 24.04 and 26.04 LTS, identified by `ID=ubuntu` and `VERSION_ID` in `/etc/os-release`; other distributions and Ubuntu versions are rejected. The same `install.sh` entry point is intended to dispatch to additional distribution backends later.
+This is the first installer backend. It supports Ubuntu 22.04, 24.04 and 26.04 LTS, plus Ubuntu 26.10, identified by `ID=ubuntu` and `VERSION_ID` in `/etc/os-release`; other distributions and Ubuntu versions are rejected. Ubuntu 26.10 is an interim release and the installer has not yet been validated on a clean installation of that release. The same `install.sh` entry point is intended to dispatch to additional distribution backends later.
 
 ## Before installation
 

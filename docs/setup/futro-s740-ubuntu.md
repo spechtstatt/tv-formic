@@ -20,6 +20,17 @@ A systemd service was installed as `/etc/systemd/system/futro-test-lab.service` 
 
 The [test lab files](../../tools/futro-test-lab/) are a snapshot of the setup used on this machine. The `futro-test-lab.service.in` file is a template with placeholders for the local user, home directory and application root; it also assumes a configured virtual terminal. It is not an installer and must be rendered and reviewed for the target machine before use. To install the updated session, point the rendered unit's `ExecStart` at `tools/futro-test-lab/session.sh` in the checkout, reload systemd, then restart the service. This interrupts the current graphical session. Test boot and recovery on the new machine before relying on it.
 
+To move this test machine to the installer's `/opt/tv-formic` deployment, run the installer from the desired checkout with the same graphical user and terminal currently used by the test service. For this setup that is tty2. The installer initializes `/etc/tv-formic` from the checkout when those files do not exist, leaves the new service disabled, and uses the existing per-user Firefox profile. Review the rendered unit before switching services:
+
+```sh
+sudo ./install.sh install --user "$USER" --tty 2
+sudo systemctl cat tv-formic.service
+sudo systemctl disable --now futro-test-lab.service
+sudo systemctl enable --now tv-formic.service
+```
+
+The last two commands interrupt and replace the current display session. After future source updates, rerun the installer from the updated checkout and restart `tv-formic.service`; the installer preserves existing `/etc/tv-formic` configuration. This install path has passed the Futro's installer preflight and dry run, but boot, display and provider playback still need verification after the switch.
+
 For Magenta sign-in, run `python3 -m tvformic magenta login` over SSH from the
 same checkout and as the same user that runs the graphical service. It prompts
 for the username and hidden password, then submits them through Firefox to the

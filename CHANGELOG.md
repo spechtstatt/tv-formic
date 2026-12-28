@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Allow the Ubuntu installer to run on 26.10, while documenting that release as not yet validated on a clean install.
+
 ## v0.1.2
 
 - Add the `tvf` administration CLI for channel health, local diagnostics, service actions, redacted logs, provider login, explicit retries and playback recovery.

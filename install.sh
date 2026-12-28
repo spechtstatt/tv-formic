@@ -44,8 +44,8 @@ if [ "${ID:-}" != ubuntu ]; then
     exit 1
 fi
 case "${VERSION_ID:-}" in
-    22.04|24.04|26.04) ;;
-    *) echo "Unsupported Ubuntu version '${VERSION_ID:-unknown}'. Supported LTS releases: 22.04, 24.04 and 26.04." >&2; exit 1 ;;
+    22.04|24.04|26.04|26.10) ;;
+    *) echo "Unsupported Ubuntu version '${VERSION_ID:-unknown}'. Supported releases: 22.04, 24.04, 26.04 and 26.10." >&2; exit 1 ;;
 esac
 
 if [ "$ACTION" != check ] && [ "$(id -u)" -ne 0 ] && [ "$DRY_RUN" -ne 1 ]; then
