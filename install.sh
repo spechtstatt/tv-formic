@@ -3,7 +3,7 @@ set -eu
 
 usage() {
     cat <<'EOF'
-Usage: ./install.sh <check|install|uninstall> [options]
+Usage: ./install.sh <check|install|update|uninstall> [options]
 
 Ubuntu Server only. Run check first. Installation requires root privileges.
 
@@ -11,7 +11,7 @@ Options:
   --user NAME          Existing unprivileged graphical-session user (required for install)
   --tty N              Virtual terminal number (default: 7)
   --enable-service     Enable and start the TV session after installation
-  --dry-run            Print planned changes for install or uninstall
+  --dry-run            Print planned changes for install, update or uninstall
 EOF
 }
 
@@ -33,7 +33,7 @@ while [ "$#" -gt 0 ]; do
     esac
 done
 
-case "$ACTION" in check|install|uninstall) ;; *) usage >&2; exit 2 ;; esac
+case "$ACTION" in check|install|update|uninstall) ;; *) usage >&2; exit 2 ;; esac
 if [ ! -r /etc/os-release ]; then
     echo 'Cannot identify the operating system: /etc/os-release is missing.' >&2
     exit 1
@@ -49,7 +49,7 @@ case "${VERSION_ID:-}" in
 esac
 
 if [ "$ACTION" != check ] && [ "$(id -u)" -ne 0 ] && [ "$DRY_RUN" -ne 1 ]; then
-    echo 'install and uninstall require root privileges.' >&2
+    echo 'install, update and uninstall require root privileges.' >&2
     exit 1
 fi
 set -- "$ACTION" --user "$USER_NAME" --tty "$TTY_NUMBER"

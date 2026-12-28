@@ -29,7 +29,7 @@ sudo systemctl disable --now futro-test-lab.service
 sudo systemctl enable --now tv-formic.service
 ```
 
-The last two commands interrupt and replace the current display session. After future source updates, rerun the installer from the updated checkout and restart `tv-formic.service`; the installer preserves existing `/etc/tv-formic` configuration. This install path has passed the Futro's installer preflight and dry run, but boot, display and provider playback still need verification after the switch.
+The last two commands interrupt and replace the current display session. After future source updates, run `sudo ./install.sh update` from the updated checkout. It skips APT, preserves `/etc/tv-formic`, and restarts the service if active. This install path has passed the Futro's installer preflight and dry run, but boot, display and provider playback still need verification after the switch.
 
 For Magenta sign-in, run `python3 -m tvformic magenta login` over SSH from the
 same checkout and as the same user that runs the graphical service. It prompts

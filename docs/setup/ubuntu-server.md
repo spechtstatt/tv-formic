@@ -15,13 +15,14 @@ This is the first installer backend. It supports Ubuntu 22.04, 24.04 and 26.04 L
 ```sh
 ./install.sh check
 sudo ./install.sh install --user <tv-user> --tty 7
+sudo ./install.sh update
 ```
 
-Use `sudo ./install.sh install --user <tv-user> --tty 7 --enable-service` only after deciding that the service should start immediately and take over the selected terminal. `--dry-run` prints the planned install or uninstall actions. `./install.sh check` reports the supported distribution and required host tools without making changes.
+Use `sudo ./install.sh install --user <tv-user> --tty 7 --enable-service` only after deciding that the service should start immediately and take over the selected terminal. After pulling code changes into the checkout, use `sudo ./install.sh update`; it does not run APT, modify `/etc/tv-formic`, or change the service unit. It restarts `tv-formic.service` only when that service is active. `--dry-run` prints the planned install, update or uninstall actions. `./install.sh check` reports the supported distribution and required host tools without making changes.
 
 The preflight reports the supported OS release, whether APT/systemd tools are present, whether root privileges are available, and the planned package, configuration, application, and service changes. Missing packages are installed during `install`; preflight does not run APT or alter the host.
 
-Installation creates `/opt/tv-formic/venv`, installs the checked out project into it, copies the session helpers into `/opt/tv-formic/tools/futro-test-lab`, and installs a systemd unit at `/etc/systemd/system/tv-formic.service`. The unit template is rendered with the selected local user's name and virtual terminal; systemd supplies that user's home directory at runtime.
+Installation creates `/opt/tv-formic/venv`, installs the checked out project into it, copies the session helpers into `/opt/tv-formic/tools/futro-test-lab`, and installs a systemd unit at `/etc/systemd/system/tv-formic.service`. The unit template is rendered with the selected local user's name and virtual terminal; systemd supplies that user's home directory at runtime. Both install and update build from a temporary copy of the checkout, avoiding root-owned packaging artifacts in the source tree.
 
 The installer installs Python, Xorg, xinit, Openbox, Firefox, MPV, xrandr utilities and curl from APT. Ubuntu's package index does not currently list a standard `geckodriver` package, so the installer does not add an unverified repository or fetch a binary. Install a trusted geckodriver release compatible with the installed Firefox and make it available on the session user's `PATH` before using Firefox provider playback. The graphical stack and browser playback have not been verified by this installer on a fresh machine.
 

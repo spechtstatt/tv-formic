@@ -41,6 +41,26 @@ run() {
     fi
 }
 
+install_from_checkout() {
+    PIP_PATH=$1
+    REINSTALL=${2:-no}
+    (
+        set -eu
+        STAGE=$(mktemp -d /tmp/tv-formic-package.XXXXXX)
+        trap 'rm -rf "$STAGE"' EXIT HUP INT TERM
+        STAGED_ROOT="$STAGE/source"
+        mkdir -p "$STAGED_ROOT"
+        cp -a "$ROOT"/. "$STAGED_ROOT"/
+        rm -rf "$STAGED_ROOT/.git" "$STAGED_ROOT/build"
+        find "$STAGED_ROOT" -maxdepth 1 -type d -name '*.egg-info' -exec rm -rf {} +
+        if [ "$REINSTALL" = yes ]; then
+            "$PIP_PATH" install --no-deps --force-reinstall "$STAGED_ROOT"
+        else
+            "$PIP_PATH" install --no-deps "$STAGED_ROOT"
+        fi
+    )
+}
+
 if [ "$ACTION" = check ]; then
     printf 'Supported distribution: %s %s\n' "$PRETTY_NAME" "${VERSION_ID:-}"
     for executable in systemctl apt-get dpkg-query; do
@@ -58,6 +78,32 @@ if [ "$ACTION" = check ]; then
     echo 'Planned changes: install listed APT packages; create /opt/tv-formic; initialize /etc/tv-formic only when absent; install a disabled systemd TV session.'
     echo 'APT packages: python3 python3-venv python3-pip xorg xinit openbox firefox mpv x11-xserver-utils curl.'
     echo 'Preflight complete. Review docs/setup/ubuntu-server.md, then run install with an existing unprivileged user.'
+    exit 0
+fi
+if [ "$ACTION" = update ]; then
+    if [ ! -x "$APP_ROOT/venv/bin/pip" ]; then
+        echo "No tv-formic installation found at $APP_ROOT; run install first." >&2
+        exit 1
+    fi
+    echo "Update tv-formic in $APP_ROOT from $ROOT. No APT packages or /etc/tv-formic configuration will be changed."
+    if [ "$DRY_RUN" -eq 1 ]; then
+        printf '+ stage a clean copy of %s under /tmp\n' "$ROOT"
+        printf '+ %s install --no-deps --force-reinstall <staged-checkout>\n' "$APP_ROOT/venv/bin/pip"
+        printf '+ refresh %s/tools/futro-test-lab session helpers\n' "$APP_ROOT"
+        printf '+ restart tv-formic.service only if it is active\n'
+        exit 0
+    fi
+
+    install_from_checkout "$APP_ROOT/venv/bin/pip" yes
+    install -d -o root -g root -m 0755 "$APP_ROOT/tools/futro-test-lab"
+    install -o root -g root -m 0755 "$ROOT/tools/futro-test-lab/session.sh" "$APP_ROOT/tools/futro-test-lab/session.sh"
+    install -o root -g root -m 0644 "$ROOT/tools/futro-test-lab/display.py" "$APP_ROOT/tools/futro-test-lab/display.py"
+    if systemctl is-active --quiet tv-formic.service; then
+        systemctl restart tv-formic.service
+        echo 'Updated tv-formic and restarted the active TV service.'
+    else
+        echo 'Updated tv-formic. The TV service was not running and was left stopped.'
+    fi
     exit 0
 fi
 if [ "$ACTION" = uninstall ]; then
@@ -95,7 +141,7 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y \
     x11-xserver-utils curl
 install -d -o root -g root -m 0755 "$APP_ROOT" /etc/tv-formic
 python3 -m venv "$APP_ROOT/venv"
-"$APP_ROOT/venv/bin/pip" install --no-deps "$ROOT"
+    install_from_checkout "$APP_ROOT/venv/bin/pip"
 install -d -o root -g root -m 0755 "$APP_ROOT/tools/futro-test-lab"
 install -o root -g root -m 0755 "$ROOT/tools/futro-test-lab/session.sh" "$APP_ROOT/tools/futro-test-lab/session.sh"
 install -o root -g root -m 0644 "$ROOT/tools/futro-test-lab/display.py" "$APP_ROOT/tools/futro-test-lab/display.py"

@@ -48,6 +48,8 @@ sudo ./install.sh install --user <tv-user>
 
 The service is installed disabled. Review the rendered unit and display configuration before enabling it with `sudo systemctl enable --now tv-formic.service`. Add `--enable-service` to the install command only when the chosen virtual terminal and attached display are ready for the service to take over. Configuration is kept in `/etc/tv-formic`; uninstall preserves it and the user's Firefox profile.
 
+After pulling source changes into the checkout, run `sudo ./install.sh update` to install the code into `/opt/tv-formic`. This skips APT operations, preserves `/etc/tv-formic`, and restarts `tv-formic.service` only when it is already active. The command requires an existing `/opt/tv-formic` installation.
+
 ## Manage a running TV session
 
 The `tvf` command is installed with the application and uses a private, per-user local control token. Run it as the same user as the TV service, including over SSH:

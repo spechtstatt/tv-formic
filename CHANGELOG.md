@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Allow the Ubuntu installer to run on 26.10, while documenting that release as not yet validated on a clean install.
+- Add a lightweight installer update command that skips APT and restarts the TV service only when active.
 
 ## v0.1.2
 
