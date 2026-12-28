@@ -66,10 +66,18 @@ class VirtualDisplay:
             return None
         try:
             query = self._run('--query')
-            outputs = re.findall(r'^\S+ connected (?:primary )?(\d+)x(\d+)\+(\d+)\+(\d+)', query, re.M)
-            if len(outputs) != 1:
+            screen = re.search(r'current (\d+) x (\d+)', query)
+            outputs = re.findall(r'^(\S+) connected (?:primary )?(\d+)x(\d+)\+(\d+)\+(\d+)', query, re.M)
+            if not screen or len(outputs) != 1:
                 return None
-            _, _, x, y = map(int, outputs[0])
+            output, *geometry = outputs[0]
+            width, height, x, y = map(int, geometry)
+            old_width, old_height = map(int, screen.groups())
+            # Firefox's kiosk window follows the XRandR primary monitor. Make
+            # the connected TV primary before adding the off-screen staging
+            # monitor, then retain enough framebuffer for both display areas.
+            framebuffer = f'{max(old_width, x + 2 * width)}x{max(old_height, y + height)}'
+            self._run('--output', output, '--primary', '--fb', framebuffer)
             return self.prepare({'x': x, 'y': y})
         except (OSError, subprocess.SubprocessError, ValueError):
             LOG.warning('Virtual display could not be prepared for this TV session')

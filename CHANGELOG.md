@@ -10,6 +10,7 @@
 - Bound channel startup with an independent controller timeout and restart the app server if it exits while Firefox remains open.
 - Keep the dashboard at the connected display geometry during browser staging, refresh its state before repaint on Back/Menu/Home, and raise it while provider cleanup continues.
 - Preallocate the virtual browser staging area for the full TV session so channel changes do not resize Xorg's framebuffer.
+- Keep the connected television output primary before Firefox starts, so its kiosk dashboard stays on the physical display.
 - Keep the Futro display in its preferred connected mode and disable X11 screen blanking and DPMS during the TV session.
 - Add a secure Magenta sign-in and session recovery path through the persistent Firefox profile.
 
