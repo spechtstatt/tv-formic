@@ -72,8 +72,8 @@ on purpose.
 1. Use a supported desktop browser and an eligible Magenta Internet
    connection or Magenta mobile tariff. Channel availability also depends on
    the active TV package.
-2. Run the command from the tv-formic checkout as the same Linux user that
-   owns the running tv-formic process and Firefox profile:
+2. The current recovery command can be run from the tv-formic checkout as the
+   same Linux user that owns the running tv-formic process and Firefox profile:
 
    ```sh
    python3 -m tvformic magenta login
@@ -120,6 +120,21 @@ local control token, and the control API listens on loopback only. These flows
 have not yet been validated against an eligible Magenta account. Provider
 changes, extra verification, account eligibility and Firefox's save-password
 prompt may require on-screen interaction.
+
+Ordinary playback failures must return to the simple tv-formic dashboard and
+show the localized unavailable state. They must not leave the TV displaying
+the Magenta sign-in page. Opening the provider page is reserved for an
+administrator who explicitly starts a login flow from the CLI. The intended
+general CLI will let that administrator bring Firefox forward to sign in
+manually, use Firefox's saved login, or complete an extra provider challenge;
+after successful sign-in it returns to the dashboard. These general CLI
+commands are proposed behavior and are not yet implemented by the current
+`python3 -m tvformic` interface:
+
+- `tvf channels status` reports each affected tile's state, observed reason,
+  and remaining cooldown.
+- `tvf doctor` summarizes service, browser, configuration and provider issues
+  with their impact and a suitable next action.
 
 Playback on Linux, DRM behavior, browser keyboard controls, session
 persistence, channel reordering effects, and account-specific entitlements
