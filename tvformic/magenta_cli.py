@@ -8,7 +8,7 @@ import os
 import sys
 
 from .control import read_control_token
-from .credentials import forget_magenta, save_magenta
+from .credentials import forget_magenta, load_magenta, save_magenta
 
 
 def _post(path, payload):
@@ -40,9 +40,9 @@ def _post(path, payload):
 
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
-    if args == ['login']:
+    if args == ['credentials', 'set']:
         if not sys.stdin.isatty():
-            print('Magenta login requires an interactive SSH terminal.', file=sys.stderr)
+            print('Magenta credential setup requires an interactive SSH terminal.', file=sys.stderr)
             return 2
         username = None
         password = None
@@ -52,7 +52,6 @@ def main(argv=None):
             if not username or not password:
                 print('Username and password are required.', file=sys.stderr)
                 return 2
-            _post('/api/magenta/login', {'username': username, 'password': password})
             save_magenta(username, password)
         except (EOFError, KeyboardInterrupt):
             print('\nMagenta sign-in cancelled.', file=sys.stderr)
@@ -63,10 +62,28 @@ def main(argv=None):
         finally:
             password = None
             username = None
-        print('Credentials submitted to the official Magenta page in Firefox.')
-        print('Credentials saved locally with owner-only file permissions for automatic sign-in.')
-        print('Finish any additional verification on screen. Firefox may offer a separate save-password prompt.')
-        print('When ready, return to the dashboard with: tvf magenta home')
+        print('Magenta credentials stored locally with owner-only file permissions.')
+        print('To start the visible Magenta sign-in flow, run: tvf magenta login')
+        return 0
+    if args == ['login']:
+        username = None
+        password = None
+        try:
+            credentials = load_magenta()
+            if credentials is None:
+                print('No stored Magenta credentials. Run `tvf magenta credentials set` first.',
+                      file=sys.stderr)
+                return 1
+            username, password = credentials
+            _post('/api/magenta/login', {'username': username, 'password': password})
+        except (OSError, ValueError, PermissionError, RuntimeError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        finally:
+            username = None
+            password = None
+        print('Stored credentials submitted to the official Magenta page in Firefox.')
+        print('Finish any additional verification on screen, then run: tvf magenta home')
         return 0
     if args == ['forget']:
         try:
@@ -84,5 +101,5 @@ def main(argv=None):
             return 1
         print('Firefox returned to the tv-formic dashboard.')
         return 0
-    print('Usage: tvf magenta {login|home|forget}', file=sys.stderr)
+    print('Usage: tvf magenta {credentials set|login|home|forget}', file=sys.stderr)
     return 2

@@ -12,7 +12,8 @@ class AdminError(RuntimeError):
     """An administration request could not be completed safely."""
 
 
-def request(method: str, path: str, payload: dict | None = None, *, port: int | None = None):
+def request(method: str, path: str, payload: dict | None = None, *, port: int | None = None,
+            timeout: float = 5.0):
     if port is None:
         try:
             port = int(os.environ.get('TVFORMIC_PORT', '8765'))
@@ -25,7 +26,7 @@ def request(method: str, path: str, payload: dict | None = None, *, port: int | 
     except (OSError, PermissionError, UnicodeError) as exc:
         raise AdminError('The private tv-formic control token is unavailable or invalid') from exc
     body = None if payload is None else json.dumps(payload, ensure_ascii=False).encode('utf-8')
-    connection = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
+    connection = http.client.HTTPConnection('127.0.0.1', port, timeout=timeout)
     try:
         connection.request(method, path, body=body, headers={
             'Authorization': f'Bearer {token}',

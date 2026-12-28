@@ -60,11 +60,12 @@ tvf channels status
 tvf doctor
 tvf logs --since '30 minutes ago'
 tvf provider login magenta
+tvf magenta credentials set
 tvf magenta login
 tvf playback recover
 ```
 
-`tvf provider login <name>` intentionally opens the provider page in the existing Firefox session so a person can complete sign-in or verification there. `tvf magenta login` is the separate credential flow for Magenta. When a visible manual provider page is open, `playback recover` closes it and returns Firefox to the dashboard. `tvf channel retry <id>` explicitly retries a tile requiring operator attention. `tvf config validate` checks the local channel and provider mapping configuration.
+`tvf provider login <name>` intentionally opens the provider page in the existing Firefox session so a person can complete sign-in or verification there. Magenta credential storage and browser login are separate: `tvf magenta credentials set` prompts and stores credentials without opening Firefox; `tvf magenta login` explicitly submits the saved values to the official page. Normal Magenta playback may make one automatic sign-in attempt when needed. Use `tvf magenta forget` to remove the local copy. When a visible manual provider page is open, `playback recover` closes it and returns Firefox to the dashboard. `tvf channel retry <id>` explicitly retries a tile requiring operator attention. `tvf config validate` checks the local channel and provider mapping configuration.
 
 ## Test direct streams with MPV (Linux)
 

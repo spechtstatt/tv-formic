@@ -72,31 +72,37 @@ on purpose.
 1. Use a supported desktop browser and an eligible Magenta Internet
    connection or Magenta mobile tariff. Channel availability also depends on
    the active TV package.
-2. Run the Magenta-specific CLI command as the same Linux user that owns the
-   running tv-formic process and Firefox profile:
+2. Store credentials using the Magenta-specific CLI as the same Linux user
+   that owns the running tv-formic process and Firefox profile:
 
    ```sh
-   tvf magenta login
+   tvf magenta credentials set
    ```
 
    The installer links `tvf` into `/usr/local/bin`; run it as the TV session
    user so it can access the private local control token.
 
    It asks for the Mein Magenta username and password in the SSH terminal; the
-   password is not echoed. Do not put credentials in shell arguments, the
-   channel mapping file, environment variables, or logs. tv-formic submits
-   them only to the visible official `https://tv.magenta.at/` sign-in form.
-   The command requires the direct-mode tv-formic service to be running on its
-   default local port and Firefox to be attached with Marionette.
+   password is not echoed. This command only stores the values; it does not
+   open Firefox or submit them. Do not put credentials in shell arguments, the
+   channel mapping file, environment variables, or logs.
 3. tv-formic stores the credentials in
    `~/.local/state/tv-formic/provider-credentials.json`, with directory mode
    `0700` and file mode `0600`. The file is readable by the TV session user and
    root; it is not encrypted at rest. Firefox may also offer to save the login
    in its profile; session cookies and the Firefox profile remain sensitive.
    The profile must be the same persistent profile used by the TV service.
-4. During this explicit CLI login flow, the official Magenta sign-in page
-   remains visible if a person needs to finish the login or extra verification.
-   When done, return to tv-formic over SSH with:
+4. Start the visible login only when you want it:
+
+   ```sh
+   tvf magenta login
+   ```
+
+   This submits the saved values only to the official `https://tv.magenta.at/`
+   sign-in form in the existing Firefox session. The service must be running
+   with Firefox attached through Marionette. The page remains visible if a
+   person needs to finish sign-in or extra verification. When done, return to
+   tv-formic over SSH with:
 
    ```sh
    tvf magenta home
@@ -117,14 +123,15 @@ on purpose.
    A future launch may require signing in again; expiry and persistence across
    restarts have not been verified here.
 
-The CLI stores the entered credentials with owner-only permissions after it
-successfully submits the official login form. During ordinary Magenta playback,
-tv-formic makes one automatic sign-in attempt when it detects the observed
-authentication page. `tvf magenta forget` removes the stored credentials. The
-CLI uses a short-lived, owner-only local control token, and the control API
-listens on loopback only. These flows have not yet been validated against an
-eligible Magenta account. Provider changes, extra verification and account
-eligibility may require on-screen interaction.
+`tvf magenta credentials set` stores the entered values with owner-only
+permissions without starting a browser login. `tvf magenta login` explicitly
+submits them. During ordinary Magenta playback, tv-formic makes one automatic
+sign-in attempt when it detects the observed authentication page.
+`tvf magenta forget` removes the stored credentials. The CLI uses a short-lived,
+owner-only local control token, and the control API listens on loopback only.
+These flows have not yet been validated against an eligible Magenta account.
+Provider changes, extra verification and account eligibility may require
+on-screen interaction.
 
 Ordinary playback failures must return to the simple tv-formic dashboard and
 show the localized unavailable state. They must not leave the TV displaying

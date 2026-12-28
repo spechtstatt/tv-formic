@@ -205,7 +205,13 @@ def _parser() -> argparse.ArgumentParser:
     login = provider_commands.add_parser('login', help='explicitly open a provider sign-in page')
     login.add_argument('provider_name')
     magenta = commands.add_parser('magenta', help='manage Magenta sign-in credentials and session')
-    magenta.add_argument('magenta_command', choices=('login', 'home', 'forget'))
+    magenta_commands = magenta.add_subparsers(dest='magenta_command', required=True)
+    magenta_commands.add_parser('login', help='submit stored credentials to the official login page')
+    magenta_commands.add_parser('home', help='return Firefox to the tv-formic dashboard')
+    magenta_commands.add_parser('forget', help='remove locally stored Magenta credentials')
+    credentials = magenta_commands.add_parser('credentials', help='manage stored Magenta credentials')
+    credentials_commands = credentials.add_subparsers(dest='credentials_command', required=True)
+    credentials_commands.add_parser('set', help='prompt for and store credentials without logging in')
     configuration = commands.add_parser('config', help='validate local configuration')
     config_commands = configuration.add_subparsers(dest='config_command', required=True)
     validate = config_commands.add_parser('validate', help='check channel configuration and mappings')
@@ -237,17 +243,20 @@ def main(argv=None) -> int:
             print(f"Retry started for {args.channel_id}; check `tvf channels status` for the result.")
             return 0
         if args.command == 'playback':
-            request('POST', '/api/admin/playback/recover', {})
+            request('POST', '/api/admin/playback/recover', {}, timeout=20)
             print('Returned tv-formic to the dashboard.')
             return 0
         if args.command == 'provider':
-            request('POST', '/api/admin/provider/login', {'provider': args.provider_name})
+            request('POST', '/api/admin/provider/login', {'provider': args.provider_name}, timeout=40)
             print(f"Firefox is showing the {args.provider_name} sign-in page. "
                   'Complete sign-in or verification there; run `tvf playback recover` when done.')
             return 0
         if args.command == 'magenta':
             from .magenta_cli import main as magenta_cli_main
-            return magenta_cli_main([args.magenta_command])
+            command = [args.magenta_command]
+            if args.magenta_command == 'credentials':
+                command.append(args.credentials_command)
+            return magenta_cli_main(command)
         if args.command == 'config':
             config = load_config(args.config)
             mapping = args.magenta_mapping or (
