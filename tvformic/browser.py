@@ -167,21 +167,36 @@ class FirefoxSession:
                 self._request('POST', '/window/rect', self._stage_geometry[0])
             self._request('POST', '/url', {'url': url})
 
-    def _find_magenta_control(self, pattern):
+    def _activate_magenta_control(self, pattern):
+        """Activate a matching visible Magenta choice, including custom cards."""
         return self._request('POST', '/execute/sync', {
             'script': r"""
               const re = new RegExp(arguments[0], 'i');
               const visible = el => {
                 const r = el.getBoundingClientRect();
-                return r.width > 0 && r.height > 0 &&
+                return r.width > 0 && r.height > 0 && !el.disabled &&
                   getComputedStyle(el).visibility !== 'hidden' &&
                   getComputedStyle(el).display !== 'none';
               };
-              return Array.from(document.querySelectorAll('button,a,[role="button"]'))
-                .find(el => visible(el) &&
-                  re.test((el.innerText || el.getAttribute('aria-label') || '').trim())) || null;
+              const label = el => (el.innerText || el.getAttribute('aria-label') ||
+                el.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
+              const controls = Array.from(document.querySelectorAll(
+                'button,a,[role="button"],[tabindex],[data-testid],body *'))
+                .filter(el => visible(el) && label(el).length <= 120 && re.test(label(el)))
+                .sort((a, b) => label(a).length - label(b).length);
+              let el = controls[0] || null;
+              if (el) el = el.closest('button,a,[role="button"],[tabindex]') || el;
+              if (!el) {
+                const focused = document.activeElement;
+                if (focused && visible(focused) && label(focused).length <= 120 &&
+                    re.test(label(focused))) el = focused;
+              }
+              if (!el) return false;
+              el.focus?.();
+              el.click();
+              return true;
             """, 'args': [pattern]
-        })
+        }) is True
 
     def _magenta_login_fields(self):
         return self._request('POST', '/execute/sync', {'script': r"""
@@ -244,43 +259,16 @@ class FirefoxSession:
             self._require_magenta_origin()
 
             # The public TV home page has an Anmelden control; a direct player
-            # route first shows an onboarding choice for username/password.
+            # route can first show a card-style onboarding choice. Magenta has
+            # used non-button elements for these cards, so activate the exact
+            # username/password label across standard and custom controls.
             if not self._magenta_login_fields():
-                if self._find_magenta_control('anmelden|benutzername\\s+und\\s+passwort'):
-                    self._request('POST', '/execute/sync', {'script': r"""
-                      const re = /anmelden|benutzername\s+und\s+passwort/i;
-                      const visible = el => {
-                        const r = el.getBoundingClientRect();
-                        return r.width > 0 && r.height > 0 &&
-                          getComputedStyle(el).visibility !== 'hidden';
-                      };
-                      const el = Array.from(document.querySelectorAll('button,a,[role="button"]'))
-                        .find(node => visible(node) && re.test(
-                          (node.innerText || node.getAttribute('aria-label') || '').trim()));
-                      if (el) el.click();
-                      return Boolean(el);
-                    """, 'args': []})
+                if not self._activate_magenta_control('benutzername\\s+und\\s+passwort'):
+                    self._activate_magenta_control('anmelden')
                 fields = self._wait_for_magenta_login_fields()
                 if fields is None:
-                    # The first click may open the choice screen; select the
-                    # explicit username/password option, never a guest route.
-                    choice = self._find_magenta_control('benutzername\\s+und\\s+passwort')
-                    if choice:
-                        self._request('POST', '/execute/sync', {'script': r"""
-                          const re = /benutzername\s+und\s+passwort/i;
-                          const visible = el => {
-                            const r = el.getBoundingClientRect();
-                            return r.width > 0 && r.height > 0 &&
-                              getComputedStyle(el).visibility !== 'hidden';
-                          };
-                          const el = Array.from(document.querySelectorAll('button,a,[role="button"]'))
-                            .find(node => visible(node) && re.test(
-                              (node.innerText || node.getAttribute('aria-label') || '').trim()));
-                          if (el) el.click();
-                          return Boolean(el);
-                        """, 'args': []})
-                else:
-                    fields = fields
+                    self._activate_magenta_control('benutzername\\s+und\\s+passwort')
+                    fields = self._wait_for_magenta_login_fields()
             else:
                 fields = self._magenta_login_fields()
 
