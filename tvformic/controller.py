@@ -438,7 +438,11 @@ class Controller:
         with self._lock:
             self._clear_number_input()
             self._return_to_dashboard()
-        return self.player.magenta_login(username, password)
+        self.player.magenta_login(username, password)
+        with self._lock:
+            self._explicit_login_active = True
+            self._playback = PlaybackStatus('manual', 'explicit_provider_login')
+            return self.snapshot()
 
     def magenta_home(self):
         """Return the controlled Firefox window to the dashboard from SSH."""

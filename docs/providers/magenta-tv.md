@@ -72,12 +72,15 @@ on purpose.
 1. Use a supported desktop browser and an eligible Magenta Internet
    connection or Magenta mobile tariff. Channel availability also depends on
    the active TV package.
-2. The current recovery command can be run from the tv-formic checkout as the
-   same Linux user that owns the running tv-formic process and Firefox profile:
+2. Run the Magenta-specific CLI command as the same Linux user that owns the
+   running tv-formic process and Firefox profile:
 
    ```sh
-   python3 -m tvformic magenta login
+   tvf magenta login
    ```
+
+   For an `/opt/tv-formic` install, use `/opt/tv-formic/venv/bin/tvf` unless
+   that directory is already on the SSH user's `PATH`.
 
    It asks for the Mein Magenta username and password in the SSH terminal; the
    password is not echoed. Do not put credentials in shell arguments, the
@@ -85,17 +88,18 @@ on purpose.
    them only to the visible official `https://tv.magenta.at/` sign-in form.
    The command requires the direct-mode tv-formic service to be running on its
    default local port and Firefox to be attached with Marionette.
-3. If Firefox's Password Manager asks whether to save or update the login,
-   accept that prompt on the TV screen. tv-formic does not write Firefox's
-   password database itself. Firefox stores passwords in its profile, and
-   session cookies remain sensitive even when the password is not saved. The
-   profile must be the same persistent profile used by the TV service.
-4. If the automatic form flow cannot continue, the official Magenta sign-in
-   page remains visible so a person can finish the login or any extra
-   verification there. When done, return to tv-formic over SSH with:
+3. tv-formic stores the credentials in
+   `~/.local/state/tv-formic/provider-credentials.json`, with directory mode
+   `0700` and file mode `0600`. The file is readable by the TV session user and
+   root; it is not encrypted at rest. Firefox may also offer to save the login
+   in its profile; session cookies and the Firefox profile remain sensitive.
+   The profile must be the same persistent profile used by the TV service.
+4. During this explicit CLI login flow, the official Magenta sign-in page
+   remains visible if a person needs to finish the login or extra verification.
+   When done, return to tv-formic over SSH with:
 
    ```sh
-   python3 -m tvformic magenta home
+   tvf magenta home
    ```
 
    Home/Back from the provider browser also returns to the dashboard when a
@@ -109,27 +113,26 @@ on purpose.
 6. To end the session, use Magenta's logout control in the same browser
    profile. To remove the app's local session data, close the browser and
    remove that dedicated profile using the browser's profile-management tools.
+   Use `tvf magenta forget` to remove tv-formic's saved password separately.
    A future launch may require signing in again; expiry and persistence across
    restarts have not been verified here.
 
-The CLI holds the entered values only while submitting the form and does not
-persist them. Firefox can retain its own saved login and session in its
-owner-only profile; the browser can make one submit attempt when that profile
-autofills the official sign-in form. The CLI uses a short-lived, owner-only
-local control token, and the control API listens on loopback only. These flows
-have not yet been validated against an eligible Magenta account. Provider
-changes, extra verification, account eligibility and Firefox's save-password
-prompt may require on-screen interaction.
+The CLI stores the entered credentials with owner-only permissions after it
+successfully submits the official login form. During ordinary Magenta playback,
+tv-formic makes one automatic sign-in attempt when it detects the observed
+authentication page. `tvf magenta forget` removes the stored credentials. The
+CLI uses a short-lived, owner-only local control token, and the control API
+listens on loopback only. These flows have not yet been validated against an
+eligible Magenta account. Provider changes, extra verification and account
+eligibility may require on-screen interaction.
 
 Ordinary playback failures must return to the simple tv-formic dashboard and
 show the localized unavailable state. They must not leave the TV displaying
-the Magenta sign-in page. Opening the provider page is reserved for an
-administrator who explicitly starts a login flow from the CLI. The intended
-general CLI will let that administrator bring Firefox forward to sign in
-manually, use Firefox's saved login, or complete an extra provider challenge;
-after successful sign-in it returns to the dashboard. These general CLI
-commands are proposed behavior and are not yet implemented by the current
-`python3 -m tvformic` interface:
+the Magenta sign-in page. During ordinary playback, tv-formic makes one
+automatic submission attempt with the saved credentials, then reports the tile
+unavailable if access is still required. Opening the provider page for manual
+completion is an explicit administrator action through `tvf provider login
+magenta`; it does not change the generic browser path:
 
 - `tvf channels status` reports each affected tile's state, observed reason,
   and remaining cooldown.

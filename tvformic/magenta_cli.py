@@ -8,6 +8,7 @@ import os
 import sys
 
 from .control import read_control_token
+from .credentials import forget_magenta, save_magenta
 
 
 def _post(path, payload):
@@ -52,6 +53,7 @@ def main(argv=None):
                 print('Username and password are required.', file=sys.stderr)
                 return 2
             _post('/api/magenta/login', {'username': username, 'password': password})
+            save_magenta(username, password)
         except (EOFError, KeyboardInterrupt):
             print('\nMagenta sign-in cancelled.', file=sys.stderr)
             return 130
@@ -62,8 +64,17 @@ def main(argv=None):
             password = None
             username = None
         print('Credentials submitted to the official Magenta page in Firefox.')
-        print('Finish any additional verification on screen. Accept Firefox’s save-password prompt if shown.')
-        print('When ready, return to the dashboard with: python3 -m tvformic magenta home')
+        print('Credentials saved locally with owner-only file permissions for automatic sign-in.')
+        print('Finish any additional verification on screen. Firefox may offer a separate save-password prompt.')
+        print('When ready, return to the dashboard with: tvf magenta home')
+        return 0
+    if args == ['forget']:
+        try:
+            removed = forget_magenta()
+        except (OSError, ValueError, PermissionError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print('Stored Magenta credentials removed.' if removed else 'No stored Magenta credentials found.')
         return 0
     if args == ['home']:
         try:
@@ -73,5 +84,5 @@ def main(argv=None):
             return 1
         print('Firefox returned to the tv-formic dashboard.')
         return 0
-    print('Usage: python3 -m tvformic magenta {login|home}', file=sys.stderr)
+    print('Usage: tvf magenta {login|home|forget}', file=sys.stderr)
     return 2

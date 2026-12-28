@@ -62,7 +62,7 @@ def _status(as_json: bool) -> int:
         if state.get('provider_login_active'):
             print('provider login: explicitly opened in Firefox')
         elif state.get('playback_error') == 'provider_access_required':
-            print('provider: sign-in may be required; use tvf provider login <name>')
+            print('provider: sign-in may be required; use tvf magenta login or tvf provider login <name>')
         for channel in state.get('channels', []):
             if channel.get('status') == 'unavailable':
                 state_name = 'needs attention' if channel.get('needs_attention') else 'temporarily unavailable'
@@ -204,6 +204,8 @@ def _parser() -> argparse.ArgumentParser:
     provider_commands = provider.add_subparsers(dest='provider_command', required=True)
     login = provider_commands.add_parser('login', help='explicitly open a provider sign-in page')
     login.add_argument('provider_name')
+    magenta = commands.add_parser('magenta', help='manage Magenta sign-in credentials and session')
+    magenta.add_argument('magenta_command', choices=('login', 'home', 'forget'))
     configuration = commands.add_parser('config', help='validate local configuration')
     config_commands = configuration.add_subparsers(dest='config_command', required=True)
     validate = config_commands.add_parser('validate', help='check channel configuration and mappings')
@@ -243,6 +245,9 @@ def main(argv=None) -> int:
             print(f"Firefox is showing the {args.provider_name} sign-in page. "
                   'Complete sign-in or verification there; run `tvf playback recover` when done.')
             return 0
+        if args.command == 'magenta':
+            from .magenta_cli import main as magenta_cli_main
+            return magenta_cli_main([args.magenta_command])
         if args.command == 'config':
             config = load_config(args.config)
             mapping = args.magenta_mapping or (

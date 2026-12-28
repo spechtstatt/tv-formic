@@ -22,6 +22,7 @@ from urllib.request import Request, urlopen
 
 from .playback import PlaybackStatus
 from .browser_policies import GenericBrowserPolicy, default_browser_policies
+from .credentials import load_magenta
 from .virtual_display import VirtualDisplay
 
 _LOG = logging.getLogger(__name__)
@@ -673,6 +674,8 @@ class FirefoxPlayer:
         self._fullscreen_requested_at = None
         self._presented = False
         self._magenta_saved_login_attempted = False
+        self._magenta_credentials_attempted = False
+        self._magenta_credentials_submitted_at = None
         self._can_present = lambda: True
 
     def set_action_handler(self, handler):
@@ -777,6 +780,8 @@ class FirefoxPlayer:
             self._fullscreen_requested_at = None
             self._presented = False
             self._magenta_saved_login_attempted = False
+            self._magenta_credentials_attempted = False
+            self._magenta_credentials_submitted_at = None
             self._status = PlaybackStatus('loading')
         except (BrowserControlError, OSError) as exc:
             _LOG.warning('Official browser playback could not start: %s', exc)
@@ -816,19 +821,43 @@ class FirefoxPlayer:
         elapsed = self._clock() - self._started_at
         decision = self._policy.evaluate(observation if isinstance(observation, dict) else {})
         if decision is not None and decision.status is not None:
-            if (decision.status.state == 'manual' and
-                    decision.status.error == 'provider_access_required' and
-                    not self._magenta_saved_login_attempted):
-                self._magenta_saved_login_attempted = True
-                try:
-                    if self._session.submit_saved_magenta_login_once():
+            provider_access = (decision.status.state == 'manual' and
+                               decision.status.error == 'provider_access_required')
+            if provider_access:
+                if not self._magenta_credentials_attempted:
+                    self._magenta_credentials_attempted = True
+                    try:
+                        credentials = load_magenta()
+                    except (OSError, ValueError) as exc:
+                        _LOG.warning('Could not read stored Magenta credentials: %s',
+                                     type(exc).__name__)
+                        credentials = None
+                    if credentials:
+                        try:
+                            self._session.enter_magenta_credentials(*credentials)
+                            self._magenta_credentials_submitted_at = self._clock()
+                            self._started_at = self._magenta_credentials_submitted_at
+                            self._last_progress = None
+                            self._last_progress_at = self._started_at
+                            self._status = PlaybackStatus('loading')
+                            return self._status
+                        except (BrowserControlError, OSError) as exc:
+                            _LOG.warning('Stored Magenta sign-in could not be submitted: %s',
+                                         type(exc).__name__)
+                if self._magenta_credentials_submitted_at is not None:
+                    if self._clock() - self._magenta_credentials_submitted_at < self._startup_timeout:
                         self._status = PlaybackStatus('loading')
                         return self._status
-                except (BrowserControlError, OSError):
-                    # Preserve the visible manual sign-in fallback.
-                    pass
-            if (decision.status.state == 'manual' and
-                    decision.status.error == 'provider_access_required'):
+                    self._status = PlaybackStatus('unavailable', 'provider_access_required')
+                    return self._status
+                if not self._magenta_saved_login_attempted:
+                    self._magenta_saved_login_attempted = True
+                    try:
+                        if self._session.submit_saved_magenta_login_once():
+                            self._status = PlaybackStatus('loading')
+                            return self._status
+                    except (BrowserControlError, OSError):
+                        pass
                 self._status = PlaybackStatus('unavailable', 'provider_access_required')
                 return self._status
             self._status = decision.status

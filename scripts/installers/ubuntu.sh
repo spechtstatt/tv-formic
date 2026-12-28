@@ -108,7 +108,7 @@ if [ "$ACTION" = update ]; then
 fi
 if [ "$ACTION" = uninstall ]; then
     echo 'Uninstall removes the tv-formic service and /opt/tv-formic only.'
-    echo 'Configuration under /etc/tv-formic and the user Firefox profile are preserved.'
+    echo 'Configuration under /etc/tv-formic, the user Firefox profile and local Magenta credential file are preserved.'
     run systemctl disable --now tv-formic.service 2>/dev/null || true
     run rm -f "$UNIT"
     run systemctl daemon-reload

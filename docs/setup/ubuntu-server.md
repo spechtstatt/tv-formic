@@ -26,22 +26,26 @@ Installation creates `/opt/tv-formic/venv`, installs the checked out project int
 
 The installer installs Python, Xorg, xinit, Openbox, Firefox, MPV, xrandr utilities and curl from APT. Ubuntu's package index does not currently list a standard `geckodriver` package, so the installer does not add an unverified repository or fetch a binary. Install a trusted geckodriver release compatible with the installed Firefox and make it available on the session user's `PATH` before using Firefox provider playback. The graphical stack and browser playback have not been verified by this installer on a fresh machine.
 
-Configuration is initialized at `/etc/tv-formic/channels.json` and the optional Magenta mapping at `/etc/tv-formic/magenta-channels.json`. Existing configuration is preserved on reinstall. The service runs with those paths and a private persistent Firefox profile owned by the selected user. Authentication remains in Firefox; tv-formic does not copy, export, or store credentials.
+Configuration is initialized at `/etc/tv-formic/channels.json` and the optional Magenta mapping at `/etc/tv-formic/magenta-channels.json`. Existing configuration is preserved on reinstall. The service runs with those paths and a private persistent Firefox profile owned by the selected user. Provider sessions remain in Firefox. When an administrator uses `tvf magenta login`, Magenta credentials are stored separately in the selected user's owner-only local state directory; they are not copied into configuration or source control.
 
 After installation, inspect the unit and run diagnostics as the TV session user:
 
 ```sh
 sudo systemctl cat tv-formic.service
-sudo -u <tv-user> tvf config validate
-sudo -u <tv-user> tvf doctor
+sudo -u <tv-user> /opt/tv-formic/venv/bin/tvf config validate
+sudo -u <tv-user> /opt/tv-formic/venv/bin/tvf doctor
 sudo systemctl enable --now tv-formic.service
 ```
 
-Remote service operations may require administrator privileges. For day-to-day inspection and recovery, use `tvf status`, `tvf channels status`, `tvf doctor`, `tvf logs`, `tvf provider login <name>`, `tvf channel retry <id>`, and `tvf playback recover` as the session user.
+The CLI is installed inside the private application virtual environment, not
+system-wide. From SSH, either prefix commands with
+`/opt/tv-formic/venv/bin/` or add that directory to the session user's `PATH`.
+
+Remote service operations may require administrator privileges. For day-to-day inspection and recovery, use `tvf status`, `tvf channels status`, `tvf doctor`, `tvf logs`, `tvf provider login <name>`, `tvf magenta login`, `tvf magenta home`, `tvf magenta forget`, `tvf channel retry <id>`, and `tvf playback recover` as the session user.
 
 For `tvf status`, `tvf channels status`, and `tvf config validate`, exit code `0` means the request completed successfully and `1` means the app or local validation returned an error. `tvf doctor` returns `0` when all reported checks are healthy and `1` when a check needs attention. `tvf service` returns systemd's exit code; command-line usage errors return `2`.
 
-Uninstall with `sudo ./install.sh uninstall`. It removes the service unit and `/opt/tv-formic`; it preserves `/etc/tv-formic` and the selected user's Firefox profile. No automatic rollback of installed APT packages is attempted.
+Uninstall with `sudo ./install.sh uninstall`. It removes the service unit and `/opt/tv-formic`; it preserves `/etc/tv-formic`, the selected user's Firefox profile, and the local Magenta credential file. Run `/opt/tv-formic/venv/bin/tvf magenta forget` before uninstalling if the credential file should also be removed. No automatic rollback of installed APT packages is attempted.
 
 ## Current limitations
 

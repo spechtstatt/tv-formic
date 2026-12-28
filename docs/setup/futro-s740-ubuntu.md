@@ -31,15 +31,14 @@ sudo systemctl enable --now tv-formic.service
 
 The last two commands interrupt and replace the current display session. After future source updates, run `sudo ./install.sh update` from the updated checkout. It skips APT, preserves `/etc/tv-formic`, and restarts the service if active. This install path has passed the Futro's installer preflight and dry run, but boot, display and provider playback still need verification after the switch.
 
-For Magenta sign-in, run `python3 -m tvformic magenta login` over SSH from the
-same checkout and as the same user that runs the graphical service. It prompts
-for the username and hidden password, then submits them through Firefox to the
-official Magenta page. Firefox may ask on the attached display whether to save
-the login; accept there to store it in Firefox's own Password Manager. Use
-`python3 -m tvformic magenta home` over SSH to restore the dashboard afterward.
-The CLI does not store credentials itself, and a provider challenge or save
-prompt can still need interaction on the attached screen. Do not copy the
-Firefox profile or its cookies into the repository.
+For Magenta sign-in, run `tvf magenta login` over SSH as the same user that runs
+the graphical service. It prompts for the username and hidden password, stores
+them with owner-only permissions under `~/.local/state/tv-formic/`, and submits
+them through Firefox to the official Magenta page. Use `tvf magenta home` over
+SSH to restore the dashboard afterward and `tvf magenta forget` to remove the
+stored credentials. A provider challenge or Firefox save-password prompt may
+still need interaction on the attached screen. Do not copy the Firefox profile
+or its cookies into the repository.
 
 The local `display.py` uses locally extracted Ubuntu `xdotool` and `libxdo3` packages under `local/`, plus X11 access as the display user. It can inspect the focused window, send keys, wake the screen and capture a screenshot. The original machine's extracted binaries, profile and screenshots are not included. Display access is powerful: it can reveal on-screen information and control the active session. Do not expose X11 over the network; use authorized SSH access. The simple screenshot implementation assumes a 24-bit RGB X11 display, and protected or overlay video may not be capturable.
 

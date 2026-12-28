@@ -34,7 +34,7 @@ Use the same Python executable with `--version` to check that it is at least 3.1
 
 Open the printed address, normally `http://127.0.0.1:8765/`. Alternatively use `python3 -m tvformic --open` to ask the operating system to open a browser. Use `--port 0` to choose an available port and `--config /path/to/channels.json` to load a different configuration. Stop the server with Ctrl+C in the terminal.
 
-The server listens only on the local loopback interface and is a development tool, not an authenticated remote administration service. Don't expose it to other devices or the internet. The default mode does not start MPV or a browser provider. The app remembers the last selected channel ID and any active one-hour unavailable cooldowns in `$XDG_STATE_HOME/tv-formic/state.json` (or `~/.local/state/tv-formic/state.json`) and restores them on restart; it does not automatically start the last channel. No provider credentials are persisted.
+The server listens only on the local loopback interface and is a development tool, not an authenticated remote administration service. Don't expose it to other devices or the internet. The default mode does not start MPV or a browser provider. The app remembers the last selected channel ID and any active one-hour unavailable cooldowns in `$XDG_STATE_HOME/tv-formic/state.json` (or `~/.local/state/tv-formic/state.json`) and restores them on restart; it does not automatically start the last channel. Provider credentials are never stored in channel configuration; the explicit Magenta CLI flow stores them in a separate owner-only file.
 
 Use arrow keys to navigate the menu, Enter to start the selected channel, Page Up/Down to change channels, and Home, Escape or M to return to the menu. The loading view appears while player operations run in the background; Back and Home can cancel a pending selection. A failed channel returns to the accessible dashboard with an unavailable status and reason held in private local state. Retryable failures expire after one hour. Repeated failures escalate to a persistent needs-attention state that an operator clears with `tvf channel retry <id>`. No background probes are run across the channel list. A brief failure message returns automatically to the dashboard. For ORF, tv-formic tabs to the official player's video control, enters fullscreen, and sends Space to start playback; it reports success only after video advances. Home stops playback and returns to the dashboard. The screen clearly identifies simulated playback. Some keys need focus in the browser window.
 
@@ -60,10 +60,11 @@ tvf channels status
 tvf doctor
 tvf logs --since '30 minutes ago'
 tvf provider login magenta
+tvf magenta login
 tvf playback recover
 ```
 
-`provider login` intentionally opens the provider page in the existing Firefox session so a person can complete sign-in or verification there. When finished, `playback recover` closes the provider view and returns Firefox to the dashboard. `tvf channel retry <id>` explicitly retries a tile requiring operator attention. `tvf config validate` checks the local channel and provider mapping configuration. The CLI does not collect or store provider credentials.
+`tvf provider login <name>` intentionally opens the provider page in the existing Firefox session so a person can complete sign-in or verification there. `tvf magenta login` is the separate credential flow for Magenta. When a visible manual provider page is open, `playback recover` closes it and returns Firefox to the dashboard. `tvf channel retry <id>` explicitly retries a tile requiring operator attention. `tvf config validate` checks the local channel and provider mapping configuration.
 
 ## Test direct streams with MPV (Linux)
 
