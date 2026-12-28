@@ -1,5 +1,5 @@
 [Unit]
-Description=Futro television test display
+Description=tv-formic television session
 After=systemd-user-sessions.service
 Conflicts=getty@tty@TVFORMIC_VT@.service tv-formic-test.service
 After=getty@tty@TVFORMIC_VT@.service tv-formic-test.service
@@ -8,7 +8,11 @@ After=getty@tty@TVFORMIC_VT@.service tv-formic-test.service
 # Template only: replace these placeholders for the local installation.
 User=@TVFORMIC_USER@
 PAMName=login
-Environment=HOME=@TVFORMIC_HOME@
+Environment=HOME=%h
+Environment=TVFORMIC_APP_ROOT=@TVFORMIC_APP_ROOT@
+Environment=TVFORMIC_PYTHON=@TVFORMIC_APP_ROOT@/venv/bin/python
+Environment=TVFORMIC_CONFIG=/etc/tv-formic/channels.json
+Environment=TVFORMIC_MAGENTA_MAPPING=/etc/tv-formic/magenta-channels.json
 TTYPath=/dev/@TVFORMIC_TTY@
 StandardInput=tty-force
 TTYReset=yes

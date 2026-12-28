@@ -66,6 +66,42 @@ class ServerTests(unittest.TestCase):
         code, _ = self.request('GET', '/../../config/channels.json')
         self.assertEqual(code, 404)
 
+    def test_admin_status_and_recovery_require_the_private_control_token(self):
+        token = 't' * 48
+        config = load_config(Path(__file__).parents[1] / 'config/channels.json')
+        server = make_server(Controller(config, SimulatedPlayer(delay=0)), 0,
+                             control_token=token)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            client = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=3)
+            client.request('GET', '/api/admin/status')
+            response = client.getresponse()
+            self.assertEqual(response.status, 403)
+            response.read()
+            client.close()
+
+            headers = {'Authorization': f'Bearer {token}',
+                       'Host': f'127.0.0.1:{server.server_port}'}
+            client = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=3)
+            client.request('GET', '/api/admin/status', headers=headers)
+            response = client.getresponse()
+            self.assertEqual(response.status, 200)
+            self.assertIn(b'channels', response.read())
+            client.close()
+
+            headers['Content-Type'] = 'application/json'
+            client = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=3)
+            client.request('POST', '/api/admin/playback/recover', '{}', headers)
+            response = client.getresponse()
+            self.assertEqual(response.status, 200)
+            self.assertEqual(json.loads(response.read())['view'], 'menu')
+            client.close()
+        finally:
+            server.shutdown()
+            thread.join()
+            server.server_close()
+
 
 if __name__ == '__main__':
     unittest.main()

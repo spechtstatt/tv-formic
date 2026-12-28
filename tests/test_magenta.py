@@ -134,7 +134,7 @@ class MagentaMappingTests(unittest.TestCase):
         policy = MagentaBrowserPolicy()
         decision = policy.evaluate({"magentaOnboarding": True})
         self.assertEqual(decision.status,
-                         PlaybackStatus("unavailable", "provider_access_required"))
+                         PlaybackStatus("manual", "provider_access_required"))
         self.assertIsNone(policy.evaluate({"magentaOnboarding": False}))
 
     def test_provider_json_load_and_validation(self):

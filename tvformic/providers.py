@@ -66,6 +66,19 @@ class ProviderRegistry:
             raise TypeError("provider must implement resolve(channel_id)")
         self._providers[name] = provider
 
+    def login_url(self, provider_name: str) -> str:
+        """Return a provider-owned HTTPS login URL, if explicitly supported."""
+        provider = self._providers.get(provider_name)
+        operation = getattr(provider, 'login_url', None)
+        if not callable(operation):
+            raise UnknownProviderError(f"provider {provider_name!r} has no supported login flow")
+        url = operation()
+        parts = urlsplit(url) if isinstance(url, str) else None
+        if (parts is None or parts.scheme != 'https' or not parts.netloc or
+                parts.username or parts.password):
+            raise ProviderError('provider login URL must be an HTTPS URL without credentials')
+        return url
+
     def resolve(self, source: dict, *, fallback_url_provider: bool = True) -> dict:
         """Return a new playback source with a resolved URL and policy key.
 

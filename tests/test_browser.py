@@ -113,6 +113,17 @@ class BrowserPlayerTests(unittest.TestCase):
         player.play({'engine': 'browser', 'url': 'https://on.orf.at/live?channel=orf1'})
         self.assertEqual(player.status(), PlaybackStatus('unsupported', 'browser_control_unavailable'))
 
+    def test_explicit_provider_login_presents_only_approved_magenta_page(self):
+        status = self.player.open_provider_login('magenta', 'https://tv.magenta.at/')
+        self.assertEqual(status, PlaybackStatus('manual', 'explicit_provider_login'))
+        self.assertEqual(self.session.urls, ['https://tv.magenta.at/'])
+        self.assertEqual(self.session.presented, 1)
+        self.assertEqual(self.player.status(), status)
+        self.player.return_to_dashboard()
+        self.assertEqual(self.session.dashboard_focused, 1)
+        with self.assertRaises(BrowserControlError):
+            self.player.open_provider_login('magenta', 'https://example.invalid/login')
+
     def test_router_switches_engines_and_rejects_stale_browser_actions(self):
         class FakePlayer:
             def __init__(self):

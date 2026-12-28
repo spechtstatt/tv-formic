@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 import webbrowser
 
-from .config import load_config
+from .config import default_config_path, load_config
 from .controller import Controller
 from .playback import SimulatedPlayer
 from .server import make_server
@@ -21,7 +21,7 @@ def main(argv=None):
         from .magenta_cli import main as magenta_cli_main
         return magenta_cli_main(argv[1:])
     parser = argparse.ArgumentParser(description='tv-formic local dashboard')
-    parser.add_argument('--config', type=Path, default=Path(__file__).resolve().parent.parent / 'config/channels.json')
+    parser.add_argument('--config', type=Path, default=default_config_path())
     parser.add_argument('--port', type=int, default=8765, help='local HTTP port (default: 8765, 0 selects a free port)')
     parser.add_argument('--open', action='store_true', help='open the local dashboard in the default browser')
     parser.add_argument('--mode', choices=('simulation', 'direct'), default='simulation',
@@ -39,6 +39,7 @@ def main(argv=None):
         config = load_config(args.config)
         control_token = None
         if args.mode == 'direct':
+            control_token = create_control_token()
             from .mpv import MPVPlayer
             from .routing import DirectPlayerRouter
             from .providers import default_provider_registry
@@ -49,7 +50,6 @@ def main(argv=None):
             )
             from .async_player import AsyncPlayer
             player = AsyncPlayer(router)
-            control_token = create_control_token()
         else:
             player = SimulatedPlayer()
         controller = Controller(config, player, mode=args.mode, state_store=StateStore())

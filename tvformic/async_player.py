@@ -91,6 +91,25 @@ class AsyncPlayer:
             raise RuntimeError('Magenta sign-in could not be completed') from command['error']
         return command['result']
 
+    def open_provider_login(self, provider_name):
+        """Queue an explicit provider login page without collecting credentials."""
+        completed = threading.Event()
+        command = {'operation': 'provider_login', 'provider': provider_name,
+                   'completed': completed, 'result': None, 'error': None}
+        with self._condition:
+            if self._closing:
+                raise RuntimeError('tv-formic is shutting down')
+            self._generation += 1
+            self._desired = None
+            self._status = PlaybackStatus('stopped')
+            self._commands.append(command)
+            self._condition.notify_all()
+        if not completed.wait(30):
+            raise TimeoutError('provider login page did not open in time')
+        if command['error'] is not None:
+            raise RuntimeError('provider login page could not be opened') from command['error']
+        return command['result']
+
     def return_to_dashboard(self):
         """Close any provider window and focus the retained dashboard tab."""
         completed = threading.Event()
@@ -121,6 +140,9 @@ class AsyncPlayer:
                     try:
                         if command.get('operation') == 'return_to_dashboard':
                             command['result'] = self._player.return_to_dashboard()
+                        elif command.get('operation') == 'provider_login':
+                            command['result'] = self._player.open_provider_login(
+                                command['provider'])
                         else:
                             operation = getattr(self._player, 'magenta_login')
                             command['result'] = operation(
@@ -128,17 +150,21 @@ class AsyncPlayer:
                     except Exception as exc:
                         command['error'] = exc
                     finally:
-                        command['password'] = None
-                        command['username'] = None
+                        command.pop('password', None)
+                        command.pop('username', None)
                         command['completed'].set()
-                    if command['error'] is None and command.get('operation') is None:
+                    if (command['error'] is None and
+                            command.get('operation') in ('provider_login', None)):
                         # The browser now owns the visible manual sign-in page.
                         # Keep it alive while leaving the normal playback poll
                         # idle until the user explicitly returns to the menu.
                         with self._condition:
                             applied = self._generation
                             self._running_generation = self._generation
-                            self._status = PlaybackStatus('manual', 'provider_access_required')
+                            self._status = PlaybackStatus(
+                                'manual', 'explicit_provider_login'
+                                if command.get('operation') == 'provider_login' else
+                                'provider_access_required')
                     continue
                 try:
                     if generation != applied:

@@ -7,15 +7,16 @@ PROFILE=${TVFORMIC_FIREFOX_PROFILE:-"$HOME/snap/firefox/common/tv-formic-test"}
 PORT=${TVFORMIC_PORT:-8765}
 PYTHON=${TVFORMIC_PYTHON:-python3}
 FIREFOX=${TVFORMIC_FIREFOX:-firefox}
+CONFIG=${TVFORMIC_CONFIG:-"$APP_ROOT/config/channels.json"}
+MAGENTA_MAPPING=${TVFORMIC_MAGENTA_MAPPING:-"$APP_ROOT/config/magenta-channels.experimental.json"}
 BASE_URL="http://127.0.0.1:$PORT/"
 XRANDR=${TVFORMIC_XRANDR:-$(command -v xrandr || true)}
 if [ -z "$XRANDR" ] && [ -x "$HOME/.local/bin/xrandr" ]; then
     XRANDR="$HOME/.local/bin/xrandr"
 fi
 
-if [ ! -f "$APP_ROOT/config/channels.json" ] ||
-   [ ! -f "$APP_ROOT/config/magenta-channels.experimental.json" ]; then
-    echo "tv-formic config is missing under $APP_ROOT" >&2
+if [ ! -f "$CONFIG" ]; then
+    echo "tv-formic config is missing: $CONFIG" >&2
     exit 1
 fi
 if [ -d "$PROFILE" ]; then
@@ -47,10 +48,14 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 0' HUP INT TERM
 
-"$PYTHON" -m tvformic --mode direct \
-    --config "$APP_ROOT/config/channels.json" \
-    --magenta-mapping "$APP_ROOT/config/magenta-channels.experimental.json" \
-    --port "$PORT" &
+start_tvformic() {
+    set -- "$PYTHON" -m tvformic --mode direct --config "$CONFIG" --port "$PORT"
+    if [ -f "$MAGENTA_MAPPING" ]; then
+        set -- "$@" --magenta-mapping "$MAGENTA_MAPPING"
+    fi
+    "$@" &
+}
+start_tvformic
 APP_PID=$!
 
 ready=0
@@ -89,10 +94,7 @@ while :; do
         wait "$APP_PID" 2>/dev/null || true
         echo 'tv-formic server exited; restarting it while keeping Firefox open' >&2
         sleep 1
-        "$PYTHON" -m tvformic --mode direct \
-            --config "$APP_ROOT/config/channels.json" \
-            --magenta-mapping "$APP_ROOT/config/magenta-channels.experimental.json" \
-            --port "$PORT" &
+        start_tvformic
         APP_PID=$!
         ready=0
         attempt=0
@@ -109,7 +111,7 @@ while :; do
             sleep 0.1
         done
         if [ "$ready" -ne 1 ]; then
-            echo 'tv-formic server could not recover; restarting the Futro test session' >&2
+            echo 'tv-formic server could not recover; restarting the TV session' >&2
             kill "$FIREFOX_PID" 2>/dev/null || true
             wait "$FIREFOX_PID" 2>/dev/null || true
             exit 1
@@ -124,5 +126,5 @@ done
 set +e
 wait "$FIREFOX_PID"
 set -e
-echo 'Firefox exited; restarting the Futro test session' >&2
+echo 'Firefox exited; restarting the TV session' >&2
 exit 1

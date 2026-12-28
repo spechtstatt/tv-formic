@@ -43,8 +43,13 @@ class Controller:
         self.view = 'menu'
         self._states = ['available'] * len(config.channels)
         self._status_checked_at: list[float | None] = [None] * len(config.channels)
+        self._last_failed_at: list[float | None] = [None] * len(config.channels)
+        self._status_reasons: list[str | None] = [None] * len(config.channels)
+        self._failure_counts = [0] * len(config.channels)
+        self._needs_attention = [False] * len(config.channels)
         self._failure_return_due = None
         self._failure_recorded = False
+        self._explicit_login_active = False
         self._restore_unavailable_states()
         self._lock = RLock()
         self._number_digits = ''
@@ -56,16 +61,23 @@ class Controller:
             return
         try:
             failures = self.state_store.load_unavailable_since()
+            health = self.state_store.load_channel_failures()
         except (AttributeError, OSError):
-            return
+            failures, health = {}, {}
         now_wall = self._wall_clock()
         kept = {}
         for index, channel in enumerate(self.config.channels):
-            failed_at = failures.get(channel.id)
+            saved = health.get(channel.id, {})
+            failed_at = saved.get('failed_at', failures.get(channel.id))
             if failed_at is None:
                 continue
+            self._failure_counts[index] = saved.get('count', 1)
+            self._status_reasons[index] = saved.get('reason', 'unknown')
+            self._needs_attention[index] = (saved.get('needs_attention', False) or
+                                            self._failure_counts[index] >= 3)
+            self._last_failed_at[index] = failed_at
             age = max(0.0, now_wall - failed_at)
-            if age < self._status_ttl:
+            if self._needs_attention[index] or age < self._status_ttl:
                 self._states[index] = 'unavailable'
                 self._status_checked_at[index] = failed_at
                 kept[channel.id] = failed_at
@@ -86,6 +98,24 @@ class Controller:
             self.state_store.save_unavailable_since(values)
         except (AttributeError, OSError):
             _LOG.warning('Could not save temporary channel failures', exc_info=True)
+
+    def _save_channel_failures(self):
+        if self.state_store is None:
+            return
+        values = {}
+        for index, channel in enumerate(self.config.channels):
+            failed_at = self._last_failed_at[index]
+            if self._failure_counts[index] > 0 and failed_at is not None:
+                values[channel.id] = {
+                    'count': self._failure_counts[index],
+                    'failed_at': failed_at,
+                    'reason': self._status_reasons[index] or 'unknown',
+                    'needs_attention': self._needs_attention[index],
+                }
+        try:
+            self.state_store.save_channel_failures(values)
+        except (AttributeError, OSError):
+            _LOG.warning('Could not save channel failure details', exc_info=True)
 
     def _restored_index(self):
         if self.state_store is not None:
@@ -109,9 +139,21 @@ class Controller:
             if observed and (new_failure or previous != 'unavailable' or
                              self._status_checked_at[index] is None):
                 self._status_checked_at[index] = self._wall_clock()
+                self._last_failed_at[index] = self._status_checked_at[index]
                 persist = True
+            if new_failure:
+                self._failure_counts[index] += 1
+                self._status_reasons[index] = self._playback.error or 'source_unavailable'
+                self._needs_attention[index] = self._failure_counts[index] >= 3
+                self._save_channel_failures()
         elif state == 'available':
-            if previous == 'unavailable':
+            if observed:
+                self._failure_counts[index] = 0
+                self._status_reasons[index] = None
+                self._needs_attention[index] = False
+                self._last_failed_at[index] = None
+                self._save_channel_failures()
+            if previous == 'unavailable' or observed:
                 self._status_checked_at[index] = None
                 persist = True
             elif observed:
@@ -128,7 +170,7 @@ class Controller:
         for index, status in enumerate(self._states):
             checked_at = self._status_checked_at[index]
             if (status == 'unavailable' and checked_at is not None and
-                    now - checked_at > self._status_ttl):
+                    now - checked_at > self._status_ttl and not self._needs_attention[index]):
                 self._states[index] = 'available'
                 self._status_checked_at[index] = None
                 changed = True
@@ -149,6 +191,8 @@ class Controller:
         return False
 
     def _refresh(self):
+        if self._explicit_login_active:
+            return
         if self.playing_index is None:
             return
         index = self.playing_index
@@ -183,15 +227,6 @@ class Controller:
                 return
             if self._states[index] != 'unavailable':
                 self._set_channel_state(index, 'loading', observed=True)
-            self._retry_due = None
-            return
-
-        # A provider sign-in/onboarding page is a deliberate manual fallback.
-        # Keep Firefox visible until the user finishes sign-in or presses Home.
-        if state == 'manual' and self._playback.error == 'provider_access_required':
-            self._play_started_at = None
-            self._failure_return_due = None
-            self._failure_recorded = False
             self._retry_due = None
             return
 
@@ -244,6 +279,7 @@ class Controller:
 
     def _return_to_dashboard(self):
         self._stop()
+        self._explicit_login_active = False
         self.playing_index = None
         self._play_started_at = None
         self._playback = PlaybackStatus('stopped')
@@ -258,7 +294,9 @@ class Controller:
         self._reset_retry_state()
         self._failure_return_due = None
 
-    def _play_selected(self):
+    def _play_selected(self, *, explicit_retry=False):
+        if self._needs_attention[self.selected_index] and not explicit_retry:
+            return
         self._stop()
         self.playing_index = self.selected_index
         self._play_started_at = self._clock()
@@ -351,6 +389,7 @@ class Controller:
                 'playback_state': self._playback.state,
                 'playback_error': (self._playback.error
                                    if self._playback.error in _VISIBLE_ERRORS else None),
+                'provider_login_active': self._explicit_login_active,
                 'language': self.config.language,
                 'channels': [
                     {'id': channel.id, 'name': channel.name, 'icon': channel.icon,
@@ -362,7 +401,14 @@ class Controller:
                      'tile_title': getattr(channel, 'tile_title', None),
                      'tile_subtitle': getattr(channel, 'tile_subtitle', None),
                      'status': self._states[i],
-                     'status_checked_at': self._status_checked_at[i]}
+                     'status_checked_at': self._status_checked_at[i],
+                     'status_reason': self._status_reasons[i],
+                     'failure_count': self._failure_counts[i],
+                     'needs_attention': self._needs_attention[i],
+                     'retry_after': (self._status_checked_at[i] + self._status_ttl
+                                     if self._states[i] == 'unavailable' and
+                                     self._status_checked_at[i] is not None and
+                                     not self._needs_attention[i] else None)}
                     for i, channel in enumerate(self.config.channels)
                 ],
                 'selected_index': self.selected_index,
@@ -396,7 +442,40 @@ class Controller:
 
     def magenta_home(self):
         """Return the controlled Firefox window to the dashboard from SSH."""
+        return self.playback_recover()
+
+    def playback_recover(self):
+        """Return the controlled player/browser to the dashboard explicitly."""
         with self._lock:
             self._clear_number_input()
             self._return_to_dashboard()
-        return self.player.return_to_dashboard()
+            return_to_dashboard = getattr(self.player, 'return_to_dashboard', None)
+            if callable(return_to_dashboard):
+                return_to_dashboard()
+            return self.snapshot()
+
+    def retry_channel(self, channel_id):
+        """Explicitly retry a channel, including one needing operator attention."""
+        with self._lock:
+            index = next((i for i, channel in enumerate(self.config.channels)
+                          if channel.id == channel_id), None)
+            if index is None:
+                raise ValueError('unknown channel ID')
+            self._clear_number_input()
+            self.selected_index = index
+            self._persist_selection()
+            self._play_selected(explicit_retry=True)
+            return self.snapshot()
+
+    def provider_login(self, provider_name):
+        """Explicitly show an approved provider login page in Firefox."""
+        with self._lock:
+            self._clear_number_input()
+            self._return_to_dashboard()
+            operation = getattr(self.player, 'open_provider_login', None)
+            if not callable(operation):
+                raise RuntimeError('provider login is unavailable')
+            operation(provider_name)
+            self._explicit_login_active = True
+            self._playback = PlaybackStatus('manual', 'explicit_provider_login')
+            return self.snapshot()

@@ -1,0 +1,43 @@
+# Ubuntu Server installation
+
+This is the first installer backend. It supports Ubuntu identified by `ID=ubuntu` in `/etc/os-release`; other distributions are rejected. The same `install.sh` entry point is intended to dispatch to additional distribution backends later.
+
+## Before installation
+
+- Start from a checked out tv-formic source tree on a supported Ubuntu Server installation with systemd and APT.
+- Choose an existing, unprivileged local user for the TV session. The service runs as that user, not as root.
+- Confirm the attached TV/display and choose a virtual terminal that can be taken over. The default is tty7. Starting the service replaces the login prompt on that terminal.
+- Ensure the host can install packages from its configured Ubuntu repositories. The installer does not change networking, boot targets, user accounts, Firefox profiles, or provider credentials.
+- Review the provider lineup and local channel configuration before enabling the unit. The included experimental Magenta mapping is copied locally but its candidate channel numbers and playback are unverified.
+
+## Commands
+
+```sh
+./install.sh check
+sudo ./install.sh install --user <tv-user> --tty 7
+```
+
+Use `sudo ./install.sh install --user <tv-user> --tty 7 --enable-service` only after deciding that the service should start immediately and take over the selected terminal. `--dry-run` prints the planned install or uninstall actions. `./install.sh check` reports the supported distribution and required host tools without making changes.
+
+Installation creates `/opt/tv-formic/venv`, installs the checked out project into it, copies the session helpers into `/opt/tv-formic/tools/futro-test-lab`, and installs a systemd unit at `/etc/systemd/system/tv-formic.service`. The unit template is rendered with the selected local user's name and virtual terminal; systemd supplies that user's home directory at runtime.
+
+The installer installs Python, Xorg, xinit, Openbox, Firefox, MPV, xrandr utilities and curl from APT. Ubuntu's package index does not currently list a standard `geckodriver` package, so the installer does not add an unverified repository or fetch a binary. Install a trusted geckodriver release compatible with the installed Firefox and make it available on the session user's `PATH` before using Firefox provider playback. The graphical stack and browser playback have not been verified by this installer on a fresh machine.
+
+Configuration is initialized at `/etc/tv-formic/channels.json` and the optional Magenta mapping at `/etc/tv-formic/magenta-channels.json`. Existing configuration is preserved on reinstall. The service runs with those paths and a private persistent Firefox profile owned by the selected user. Authentication remains in Firefox; tv-formic does not copy, export, or store credentials.
+
+After installation, inspect the unit and run diagnostics as the TV session user:
+
+```sh
+sudo systemctl cat tv-formic.service
+sudo -u <tv-user> tvf config validate
+sudo -u <tv-user> tvf doctor
+sudo systemctl enable --now tv-formic.service
+```
+
+Remote service operations may require administrator privileges. For day-to-day inspection and recovery, use `tvf status`, `tvf channels status`, `tvf doctor`, `tvf logs`, `tvf provider login <name>`, `tvf channel retry <id>`, and `tvf playback recover` as the session user.
+
+Uninstall with `sudo ./install.sh uninstall`. It removes the service unit and `/opt/tv-formic`; it preserves `/etc/tv-formic` and the selected user's Firefox profile. No automatic rollback of installed APT packages is attempted.
+
+## Current limitations
+
+The installer has not been run on a clean Ubuntu Server VM. Package availability, unit startup, boot recovery, display geometry, audio, DRM, remote sign-in and provider playback still need target-system verification. It does not configure audio services or hardware decoding, alter Netplan, create users, grant passwordless sudo, or install other distributions.

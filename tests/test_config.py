@@ -117,11 +117,11 @@ class ConfigTests(unittest.TestCase):
                    "source": {"engine": "shell", "url": "https://example.test"}}
         with self.assertRaises(ValueError):
             load_config(self.write_config({"channels": [channel]}))
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8") as temp:
-            temp.write("{")
-            temp.flush()
+        with tempfile.TemporaryDirectory() as directory:
+            temp = Path(directory) / "malformed.json"
+            temp.write_text("{", encoding="utf-8")
             with self.assertRaises(ValueError):
-                load_config(temp.name)
+                load_config(temp)
 
     def test_simulated_source_can_omit_url_and_only_accepts_unavailable_mode(self):
         channel = {"id": "one", "name": "One", "icon": None,

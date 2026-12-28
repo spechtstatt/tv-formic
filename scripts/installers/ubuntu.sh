@@ -1,0 +1,101 @@
+#!/bin/sh
+set -eu
+
+ACTION=$1
+shift
+USER_NAME=
+TTY_NUMBER=7
+ENABLE_SERVICE=0
+DRY_RUN=0
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --user) USER_NAME=$2; shift 2 ;;
+        --tty) TTY_NUMBER=$2; shift 2 ;;
+        --enable-service) ENABLE_SERVICE=1; shift ;;
+        --dry-run) DRY_RUN=1; shift ;;
+        *) echo "Unknown option: $1" >&2; exit 2 ;;
+    esac
+done
+case "$TTY_NUMBER" in ''|*[!0-9]*) echo 'TTY must be a positive number.' >&2; exit 2 ;; esac
+[ "$TTY_NUMBER" -gt 0 ] || { echo 'TTY must be a positive number.' >&2; exit 2; }
+ROOT=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
+APP_ROOT=/opt/tv-formic
+UNIT=/etc/systemd/system/tv-formic.service
+
+run() {
+    if [ "$DRY_RUN" -eq 1 ]; then
+        printf '+'
+        printf ' %s' "$@"
+        printf '\n'
+    else
+        "$@"
+    fi
+}
+
+if [ "$ACTION" = uninstall ]; then
+    echo 'Uninstall removes the tv-formic service and /opt/tv-formic only.'
+    echo 'Configuration under /etc/tv-formic and the user Firefox profile are preserved.'
+    run systemctl disable --now tv-formic.service 2>/dev/null || true
+    run rm -f "$UNIT"
+    run systemctl daemon-reload
+    run rm -rf "$APP_ROOT"
+    exit 0
+fi
+
+if [ -z "$USER_NAME" ] || ! id "$USER_NAME" >/dev/null 2>&1; then
+    echo 'Pass --user with the name of an existing local user.' >&2
+    exit 2
+fi
+USER_ID=$(id -u "$USER_NAME")
+[ "$USER_ID" -ne 0 ] || { echo 'The TV session user must not be root.' >&2; exit 2; }
+if [ "$ACTION" != install ]; then echo "Unknown action: $ACTION" >&2; exit 2; fi
+
+echo "Ubuntu installer plan: $USER_NAME, tty$TTY_NUMBER, app at $APP_ROOT."
+echo 'Packages: python3, python3-venv, python3-pip, xorg, xinit, openbox, firefox, mpv, x11-xserver-utils, curl.'
+if [ "$DRY_RUN" -eq 1 ]; then
+    printf '+ apt-get install -y python3 python3-venv python3-pip xorg xinit openbox firefox mpv x11-xserver-utils curl\n'
+    printf '+ create %s and a Python virtual environment\n' "$APP_ROOT"
+    printf '+ install tv-formic from %s\n' "$ROOT"
+    printf '+ render and install %s\n' "$UNIT"
+    [ "$ENABLE_SERVICE" -eq 0 ] || printf '+ systemctl enable --now tv-formic.service\n'
+    exit 0
+fi
+
+apt-get update
+DEBIAN_FRONTEND=noninteractive apt-get install -y \
+    python3 python3-venv python3-pip xorg xinit openbox firefox mpv \
+    x11-xserver-utils curl
+install -d -o root -g root -m 0755 "$APP_ROOT" /etc/tv-formic
+python3 -m venv "$APP_ROOT/venv"
+"$APP_ROOT/venv/bin/pip" install --no-deps "$ROOT"
+install -d -o root -g root -m 0755 "$APP_ROOT/tools/futro-test-lab"
+install -o root -g root -m 0755 "$ROOT/tools/futro-test-lab/session.sh" "$APP_ROOT/tools/futro-test-lab/session.sh"
+install -o root -g root -m 0644 "$ROOT/tools/futro-test-lab/display.py" "$APP_ROOT/tools/futro-test-lab/display.py"
+if [ ! -e /etc/tv-formic/channels.json ]; then
+    install -o root -g "$USER_NAME" -m 0640 "$ROOT/config/channels.json" /etc/tv-formic/channels.json
+    install -d -o root -g "$USER_NAME" -m 0750 /etc/tv-formic/icons
+    if [ -d "$ROOT/config/icons" ]; then
+        cp -n "$ROOT"/config/icons/* /etc/tv-formic/icons/ 2>/dev/null || true
+        chown "$USER_NAME" /etc/tv-formic/icons/* 2>/dev/null || true
+        chmod 0640 /etc/tv-formic/icons/* 2>/dev/null || true
+    fi
+fi
+if [ ! -e /etc/tv-formic/magenta-channels.json ] && [ -f "$ROOT/config/magenta-channels.experimental.json" ]; then
+    install -o root -g "$USER_NAME" -m 0640 "$ROOT/config/magenta-channels.experimental.json" /etc/tv-formic/magenta-channels.json
+fi
+sed -e "s|@TVFORMIC_USER@|$USER_NAME|g" \
+    -e "s|@TVFORMIC_APP_ROOT@|$APP_ROOT|g" \
+    -e "s|@TVFORMIC_TTY@|tty$TTY_NUMBER|g" \
+    -e "s|@TVFORMIC_VT@|$TTY_NUMBER|g" \
+    "$ROOT/tools/futro-test-lab/futro-test-lab.service.in" > "$UNIT"
+chmod 0644 "$UNIT"
+systemctl daemon-reload
+if [ "$ENABLE_SERVICE" -eq 1 ]; then
+    systemctl enable --now tv-formic.service
+else
+    echo 'Service installed but left disabled. Review the local display and service configuration before enabling it.'
+fi
+echo 'Installation complete. Run `tvf doctor` as the session user; use `tvf service start` after reviewing the TV session.'
+if ! command -v geckodriver >/dev/null 2>&1; then
+    echo 'geckodriver is not installed. Install a trusted compatible release and put it on PATH before using Firefox provider playback.'
+fi

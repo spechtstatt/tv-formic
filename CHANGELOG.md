@@ -4,6 +4,9 @@
 
 ## v0.1.2
 
+- Add the `tvf` administration CLI for channel health, local diagnostics, service actions, redacted logs, provider login, explicit retries and playback recovery.
+- Escalate repeated channel failures to a persistent needs-attention state with a reason and retry window available to the CLI.
+- Add a first Ubuntu Server installer backend and package entry points; keep service activation opt-in and preserve local configuration on uninstall.
 - Bound channel startup with an independent controller timeout and restart the app server if it exits while Firefox remains open.
 - Keep the dashboard at the connected display geometry during browser staging, refresh its state before repaint on Back/Menu/Home, and raise it while provider cleanup continues.
 - Preallocate the virtual browser staging area for the full TV session so channel changes do not resize Xorg's framebuffer.

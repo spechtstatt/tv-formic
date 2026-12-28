@@ -713,6 +713,35 @@ class FirefoxPlayer:
             _LOG.warning('Magenta sign-in setup failed: %s', type(exc).__name__)
             raise BrowserControlError('Magenta sign-in page is available for manual completion') from exc
 
+    def open_provider_login(self, provider_name, url):
+        """Show an approved provider login page without collecting credentials."""
+        parts = urlsplit(url) if isinstance(url, str) else None
+        if (provider_name != 'magenta' or parts is None or parts.scheme != 'https' or
+                parts.hostname != 'tv.magenta.at' or parts.username or parts.password):
+            raise BrowserControlError('Provider login URL is not approved')
+        try:
+            self._token += 1
+            token = self._token
+            self._status = PlaybackStatus('loading')
+
+            def forward(action):
+                if token == self._token and self._handler is not None and self._status.state == 'manual':
+                    self._handler(action)
+
+            self._keys.start(forward)
+            if self._session is None:
+                self._session = self._session_factory()
+                self._session.connect()
+            self._session.open_stream(url)
+            self._session.present_stream()
+            self._source = None
+            self._presented = True
+            self._status = PlaybackStatus('manual', 'explicit_provider_login')
+            return self._status
+        except (BrowserControlError, OSError) as exc:
+            _LOG.warning('Provider login page could not be opened: %s', type(exc).__name__)
+            raise BrowserControlError('Provider login page could not be opened safely') from exc
+
     def return_to_dashboard(self):
         self._close_stream(show_dashboard=True)
         self._status = PlaybackStatus('stopped')
@@ -763,6 +792,8 @@ class FirefoxPlayer:
             self._session.close_stream(show_dashboard=show_dashboard)
 
     def status(self):
+        if self._status.error == 'explicit_provider_login':
+            return self._status
         if self._status.state not in ('loading', 'playing', 'manual') or self._session is None:
             return self._status
         try:
@@ -797,16 +828,9 @@ class FirefoxPlayer:
                     # Preserve the visible manual sign-in fallback.
                     pass
             if (decision.status.state == 'manual' and
-                    decision.status.error == 'provider_access_required' and
-                    not self._presented):
-                try:
-                    if not self._can_present():
-                        return PlaybackStatus('stopped')
-                    self._session.present_stream()
-                    self._presented = True
-                except (BrowserControlError, OSError):
-                    self._status = PlaybackStatus('unavailable', 'presentation_failed')
-                    return self._status
+                    decision.status.error == 'provider_access_required'):
+                self._status = PlaybackStatus('unavailable', 'provider_access_required')
+                return self._status
             self._status = decision.status
             return self._status
         if autoplay_prompt and not self._auto_start_attempted:

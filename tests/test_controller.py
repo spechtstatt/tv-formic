@@ -95,6 +95,52 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(expired['status'], 'available')
         self.assertIsNone(expired['status_checked_at'])
 
+    def test_third_separate_failure_escalates_and_needs_explicit_cli_retry(self):
+        failing = SimpleNamespace(id='fail', name='Fail', icon=None,
+                                  source={'simulate': 'unavailable'})
+        now = [0.0]
+        player = SimulatedPlayer(clock=lambda: now[0], delay=0)
+        controller = Controller(SimpleNamespace(language='fr', channels=[failing]), player,
+                                clock=lambda: now[0], wall_clock=lambda: now[0],
+                                status_ttl=1, failure_notice_seconds=0, retry_limit=0)
+        for attempt in range(3):
+            if attempt:
+                now[0] += 2
+                controller.snapshot()
+            controller.retry_channel('fail')
+            state = controller.snapshot()['channels'][0]
+            if attempt < 2:
+                now[0] += 1
+                controller.snapshot()
+        self.assertEqual(state['failure_count'], 3)
+        self.assertTrue(state['needs_attention'])
+        self.assertEqual(state['status'], 'unavailable')
+        controller.action('home')
+        controller.action('confirm')
+        self.assertEqual(controller.snapshot()['view'], 'menu')
+
+    def test_explicit_provider_login_stays_visible_until_operator_recovers(self):
+        class LoginPlayer:
+            def __init__(self):
+                self.opened = []
+                self.recovered = 0
+            def play(self, _source): pass
+            def status(self): return SimpleNamespace(state='stopped', error=None)
+            def stop(self): pass
+            def open_provider_login(self, provider): self.opened.append(provider)
+            def return_to_dashboard(self): self.recovered += 1
+
+        player = LoginPlayer()
+        controller = Controller(SimpleNamespace(language='fr', channels=self.channels), player)
+        state = controller.provider_login('magenta')
+        self.assertEqual(player.opened, ['magenta'])
+        self.assertTrue(state['provider_login_active'])
+        self.assertEqual(state['playback_state'], 'manual')
+        self.assertTrue(controller.snapshot()['provider_login_active'])
+        recovered = controller.playback_recover()
+        self.assertFalse(recovered['provider_login_active'])
+        self.assertEqual(player.recovered, 1)
+
     def test_browser_manual_play_prompt_returns_to_dashboard_without_confirmation(self):
         class BrowserManualPlayer:
             def __init__(self): self.current = 'stopped'; self.stops = 0

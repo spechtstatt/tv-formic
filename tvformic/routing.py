@@ -52,6 +52,28 @@ class DirectPlayerRouter:
             self.stop()
             raise
 
+    def open_provider_login(self, provider_name):
+        """Open a registered provider's explicit login URL in Firefox."""
+        browser = self.players.get('browser')
+        operation = getattr(browser, 'open_provider_login', None)
+        if not callable(operation):
+            raise RuntimeError('Firefox sign-in is unavailable')
+        url = self.providers.login_url(provider_name)
+        self.stop()
+        self._generation += 1
+        token = self._generation
+        self._active = True
+        self._accept_events = True
+        self._active_player = browser
+        setter = getattr(browser, 'set_action_handler', None)
+        if setter:
+            setter(lambda action: self._dispatch_action(action, token))
+        try:
+            return operation(provider_name, url)
+        except Exception:
+            self.stop()
+            raise
+
     def return_to_dashboard(self):
         browser = self.players.get('browser')
         return_to_dashboard = getattr(browser, 'return_to_dashboard', None)

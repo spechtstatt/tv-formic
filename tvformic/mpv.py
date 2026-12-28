@@ -221,7 +221,8 @@ class MPVPlayer:
 
     def _start_event_reader(self) -> None:
         path = self._socket_path
-        if path is None or self._action_handler is None:
+        if (path is None or self._action_handler is None or
+                not hasattr(socket, 'AF_UNIX')):
             return
         stop_event = threading.Event()
         self._reader_stop = stop_event

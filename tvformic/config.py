@@ -2,7 +2,9 @@
 
 from dataclasses import dataclass
 import json
+import os
 import re
+import sys
 import warnings
 from pathlib import Path
 from typing import Any
@@ -28,6 +30,19 @@ class Channel:
 class AppConfig:
     language: str
     channels: list[Channel]
+
+
+def default_config_path() -> Path:
+    configured = os.environ.get('TVFORMIC_CONFIG')
+    if configured:
+        return Path(configured)
+    installed = Path('/etc/tv-formic/channels.json')
+    if installed.is_file():
+        return installed
+    source_tree = Path(__file__).resolve().parent.parent / 'config/channels.json'
+    if source_tree.is_file():
+        return source_tree
+    return Path(sys.prefix) / 'share/tv-formic/config/channels.json'
 
 
 def _nonempty_string(value: Any, field: str) -> str:

@@ -1,5 +1,6 @@
 import json
 import os
+import socket
 import queue
 import subprocess
 import threading
@@ -210,6 +211,7 @@ class MPVPlayerTests(unittest.TestCase):
         self.assertTrue(process.terminated)
         self.assertEqual(player.status(), PlaybackStatus("stopped"))
 
+    @unittest.skipUnless(hasattr(socket, 'AF_UNIX'), 'MPV IPC uses Unix-domain sockets')
     def test_ipc_ignores_event_and_reads_fragmented_matching_response(self):
         player, _process, _ = self.make_player()
         player._socket_path = "/private/mpv.sock"
@@ -252,6 +254,7 @@ class MPVPlayerTests(unittest.TestCase):
         self.assertIn("17", logged)
         self.assertNotIn("private", logged)
 
+    @unittest.skipUnless(hasattr(socket, 'AF_UNIX'), 'MPV IPC uses Unix-domain sockets')
     def test_fragmented_input_client_message_dispatches_on_callback_worker(self):
         player, _process, _captured = self.make_player()
         player.play({"engine": "hls", "url": "https://example.test/stream"})

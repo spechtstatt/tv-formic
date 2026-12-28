@@ -22,9 +22,10 @@ class StateStoreTests(unittest.TestCase):
             store.save_channel_id('france24')
             self.assertEqual(store.load_channel_id(), 'france24')
             self.assertEqual(json.loads(path.read_text()),
-                             {'version': 2, 'last_channel_id': 'france24',
-                              'unavailable_since': {}})
-            self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+                             {'version': 3, 'last_channel_id': 'france24',
+                              'unavailable_since': {}, 'channel_failures': {}})
+            if os.name != 'nt':
+                self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
             self.assertEqual(list(path.parent.iterdir()), [path])
 
     def test_reads_previous_state_version_and_preserves_channel_on_migration(self):
@@ -35,8 +36,8 @@ class StateStoreTests(unittest.TestCase):
             self.assertEqual(store.load_channel_id(), 'orf2')
             store.save_unavailable_since({'orf1': 1000.0})
             self.assertEqual(json.loads(path.read_text()), {
-                'version': 2, 'last_channel_id': 'orf2',
-                'unavailable_since': {'orf1': 1000.0},
+                'version': 3, 'last_channel_id': 'orf2',
+                'unavailable_since': {'orf1': 1000.0}, 'channel_failures': {},
             })
 
     def test_temporary_unavailability_survives_restart_expires_and_clears_on_success(self):

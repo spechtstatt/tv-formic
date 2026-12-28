@@ -48,10 +48,19 @@ class Handler(BaseHTTPRequestHandler):
         state['strings'] = {key: translate(key, state['language']) for key in STRING_KEYS}
         return state
 
+    def _authorized_admin(self):
+        supplied = self.headers.get('Authorization', '')
+        expected = f'Bearer {self.control_token}' if self.control_token else ''
+        return bool(expected) and secrets.compare_digest(supplied, expected)
+
     def do_GET(self):
         if not self._allowed_host():
             return self._json(403, {'error': 'Invalid host'})
         path = urlsplit(self.path).path
+        if path == '/api/admin/status':
+            if not self._authorized_admin():
+                return self._json(403, {'error': 'Unauthorized'})
+            return self._json(200, self.controller.snapshot())
         if path == '/api/state':
             return self._json(200, self._state())
         icon_match = re.fullmatch(r'/icons/([A-Za-z0-9][A-Za-z0-9._-]{0,127}\.(?:png|jpe?g|webp))', path, re.IGNORECASE)
@@ -84,20 +93,35 @@ class Handler(BaseHTTPRequestHandler):
                                      f'http://localhost:{self.server.server_port}'):
             return self._json(403, {'error': 'Invalid origin'})
         path = urlsplit(self.path).path
-        if path not in ('/api/action', '/api/magenta/login', '/api/magenta/home'):
+        admin_paths = {'/api/admin/playback/recover', '/api/admin/channel/retry',
+                       '/api/admin/provider/login'}
+        if path not in ('/api/action', '/api/magenta/login', '/api/magenta/home', *admin_paths):
             return self._json(404, {'error': 'Not found'})
         if self.headers.get_content_type() != 'application/json':
             return self._json(415, {'error': 'Expected JSON'})
-        if path in ('/api/magenta/login', '/api/magenta/home'):
-            supplied = self.headers.get('Authorization', '')
-            expected = f'Bearer {self.control_token}' if self.control_token else ''
-            if not secrets.compare_digest(supplied, expected):
+        if path in ('/api/magenta/login', '/api/magenta/home', *admin_paths):
+            if not self._authorized_admin():
                 return self._json(403, {'error': 'Unauthorized'})
         try:
             length = int(self.headers.get('Content-Length', '0'))
             if not 0 < length <= 8192:
                 raise ValueError('Invalid request size')
             data = json.loads(self.rfile.read(length))
+            if path in admin_paths:
+                if not isinstance(data, dict):
+                    raise ValueError('Invalid request')
+                if path == '/api/admin/playback/recover':
+                    return self._json(200, self.controller.playback_recover())
+                if path == '/api/admin/channel/retry':
+                    channel_id = data.get('channel_id')
+                    if not isinstance(channel_id, str) or not re.fullmatch(
+                            r'[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*', channel_id):
+                        raise ValueError('Invalid channel ID')
+                    return self._json(200, self.controller.retry_channel(channel_id))
+                provider = data.get('provider')
+                if not isinstance(provider, str) or not re.fullmatch(r'[a-z][a-z0-9-]*', provider):
+                    raise ValueError('Invalid provider name')
+                return self._json(200, self.controller.provider_login(provider))
             if not isinstance(data, dict) or not isinstance(data.get('action'), str):
                 if path == '/api/magenta/login' and isinstance(data, dict):
                     username, password = data.get('username'), data.get('password')
@@ -121,7 +145,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(400, {'error': 'Invalid request'})
         except Exception:
             # Never include exception text: the login request contains secrets.
-            return self._json(503, {'error': 'Magenta browser action failed'})
+            return self._json(503, {'error': 'tv-formic administration action failed'})
         return self._json(200, self._state())
 
     def log_message(self, format, *args):

@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tv-formic"
+dynamic = ["version"]
+description = "A small, accessible television interface for Linux"
+requires-python = ">=3.10"
+license = {file = "LICENSE"}
+readme = "README.md"
+classifiers = [
+  "Environment :: Console",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Topic :: Multimedia :: Video",
+]
+
+[project.scripts]
+tvf = "tvformic.cli:main"
+tv-formic = "tvformic.cli:main"
+
+[tool.setuptools.dynamic]
+version = {file = ["VERSION"]}
+
+[tool.setuptools.packages.find]
+include = ["tvformic*"]
+
+[tool.setuptools.package-data]
+tvformic = ["web/*.html", "web/*.css", "web/*.js"]
+
+[tool.setuptools.data-files]
+"share/tv-formic/config" = ["config/channels.json", "config/magenta-channels.experimental.json"]
+"share/tv-formic/config/icons" = ["config/icons/*"]

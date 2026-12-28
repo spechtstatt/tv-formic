@@ -260,3 +260,7 @@ class MagentaProvider:
         return ProviderSource(
             url=player_url(entry.player_channel_number), browser_policy="magenta"
         )
+
+    def login_url(self) -> str:
+        """Return Magenta's official landing page for an explicit login action."""
+        return 'https://tv.magenta.at/'

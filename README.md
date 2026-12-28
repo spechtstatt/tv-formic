@@ -4,13 +4,12 @@ A small, accessible television interface for Linux. Development defaults to an *
 
 ## Get the prototype
 
-The current prototype is being developed in the [v0.1.1 milestone](https://github.com/spechtstatt/tv-formic/pull/16), which is not yet merged into `main`. To try the milestone from a fresh clone:
+The current prototype is being developed in the [v0.1.2 milestone](https://github.com/spechtstatt/tv-formic/pulls), which is not yet merged into `main`. To try the milestone from a fresh clone, fetch and check out the milestone branch:
 
 ```sh
 git clone https://github.com/spechtstatt/tv-formic.git
 cd tv-formic
-git fetch origin pull/16/head:try-milestone
-git switch try-milestone
+git switch --track origin/milestones/v0.1.2
 ```
 
 GitHub access requires an account with repository access if the repository is private. While a change is still in a separate PR, check out that PR's head to try it; the milestone contains the change only after its PR is merged. Once the milestone reaches `main`, use the default branch instead.
@@ -37,7 +36,32 @@ Open the printed address, normally `http://127.0.0.1:8765/`. Alternatively use `
 
 The server listens only on the local loopback interface and is a development tool, not an authenticated remote administration service. Don't expose it to other devices or the internet. The default mode does not start MPV or a browser provider. The app remembers the last selected channel ID and any active one-hour unavailable cooldowns in `$XDG_STATE_HOME/tv-formic/state.json` (or `~/.local/state/tv-formic/state.json`) and restores them on restart; it does not automatically start the last channel. No provider credentials are persisted.
 
-Use arrow keys to navigate the menu, Enter to start the selected channel, Page Up/Down to change channels, and Home, Escape or M to return to the menu. The loading view appears while player operations run in the background; Back and Home can cancel a pending selection. The dashboard assumes channels work and shows no status label until a playback failure is observed. After bounded retries, a failed channel is dimmed and labeled `Indisponible` for one hour; this cooldown survives application restarts and clears early after successful playback. No background probes are run across the channel list. A brief four-second failure message returns automatically to the dashboard. For ORF, tv-formic tabs to the official player's video control, enters fullscreen, and sends Space to start playback; it reports success only after video advances. Home stops playback and returns to the dashboard. The screen clearly identifies simulated playback. Some keys need focus in the browser window.
+Use arrow keys to navigate the menu, Enter to start the selected channel, Page Up/Down to change channels, and Home, Escape or M to return to the menu. The loading view appears while player operations run in the background; Back and Home can cancel a pending selection. A failed channel returns to the accessible dashboard with an unavailable status and reason held in private local state. Retryable failures expire after one hour. Repeated failures escalate to a persistent needs-attention state that an operator clears with `tvf channel retry <id>`. No background probes are run across the channel list. A brief failure message returns automatically to the dashboard. For ORF, tv-formic tabs to the official player's video control, enters fullscreen, and sends Space to start playback; it reports success only after video advances. Home stops playback and returns to the dashboard. The screen clearly identifies simulated playback. Some keys need focus in the browser window.
+
+## Install on Ubuntu Server
+
+The initial installer supports Ubuntu Server only. From a checked out source tree, run `./install.sh check`, then review [the Ubuntu Server installation guide](docs/setup/ubuntu-server.md). Installation needs root access and the name of an existing, unprivileged user who owns the local graphical session:
+
+```sh
+sudo ./install.sh install --user <tv-user>
+```
+
+The service is installed disabled. Review the rendered unit and display configuration before enabling it with `sudo systemctl enable --now tv-formic.service`. Add `--enable-service` to the install command only when the chosen virtual terminal and attached display are ready for the service to take over. Configuration is kept in `/etc/tv-formic`; uninstall preserves it and the user's Firefox profile.
+
+## Manage a running TV session
+
+The `tvf` command is installed with the application and uses a private, per-user local control token. Run it as the same user as the TV service, including over SSH:
+
+```sh
+tvf status
+tvf channels status
+tvf doctor
+tvf logs --since '30 minutes ago'
+tvf provider login magenta
+tvf playback recover
+```
+
+`provider login` intentionally opens the provider page in the existing Firefox session so a person can complete sign-in or verification there. When finished, `playback recover` closes the provider view and returns Firefox to the dashboard. `tvf channel retry <id>` explicitly retries a tile requiring operator attention. `tvf config validate` checks the local channel and provider mapping configuration. The CLI does not collect or store provider credentials.
 
 ## Test direct streams with MPV (Linux)
 
