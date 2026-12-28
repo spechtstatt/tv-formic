@@ -1,18 +1,19 @@
 [Unit]
 Description=Futro television test display
 After=systemd-user-sessions.service
-Conflicts=getty@tty2.service tv-formic-test.service
-After=getty@tty2.service tv-formic-test.service
+Conflicts=getty@tty@TVFORMIC_VT@.service tv-formic-test.service
+After=getty@tty@TVFORMIC_VT@.service tv-formic-test.service
 
 [Service]
-User=ber
+# Template only: replace these placeholders for the local installation.
+User=@TVFORMIC_USER@
 PAMName=login
-Environment=HOME=/home/ber
-TTYPath=/dev/tty2
+Environment=HOME=@TVFORMIC_HOME@
+TTYPath=/dev/@TVFORMIC_TTY@
 StandardInput=tty-force
 TTYReset=yes
 TTYVHangup=yes
-ExecStart=/usr/bin/xinit /home/ber/src/tv-formic/tools/futro-test-lab/session.sh -- :0 vt2 -keeptty
+ExecStart=/usr/bin/xinit @TVFORMIC_APP_ROOT@/tools/futro-test-lab/session.sh -- :0 vt@TVFORMIC_VT@ -keeptty
 Restart=on-failure
 RestartSec=5
 

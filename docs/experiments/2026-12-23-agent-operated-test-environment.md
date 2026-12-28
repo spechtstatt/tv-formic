@@ -4,7 +4,7 @@ Date: 2026-12-23. This is a local experiment, not a deployment procedure or a co
 
 ## Goal and result
 
-Operate and inspect the Futro's television test display from SSH without asking someone at the display to type commands for each test. The existing Xorg/Openbox/Firefox session runs as `ber` on `tty2`, and a separate SSH session as the same user can access its X11 display (`:0`). A private local test lab was prepared at `/home/ber/src/futro-test-lab` (outside this repository).
+Operate and inspect the Futro's television test display from SSH without asking someone at the display to type commands for each test. The existing Xorg/Openbox/Firefox session runs as an unprivileged local user on a virtual terminal, and a separate SSH session as that same user can access its X11 display (`:0`). A private local test lab was prepared under that user's home directory, outside this repository.
 
 The lab locally extracts Ubuntu's `xdotool` and its library without installing them system-wide. Its `display.py` can report the focused window, send X11 keyboard input, request display wake-up and capture an X11 screenshot. The agent confirmed the active window was ORF Live, captured a 1280 × 800 screenshot showing the live ORF 1 picture, and sent a harmless modifier key. A headless MPV test also decoded a frame of the previously tested Sintel file without taking over the screen. These observations are specific to this session and do not establish that all protected videos or display paths can be captured.
 

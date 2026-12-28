@@ -8,7 +8,7 @@ Check whether the Futro can display an internet video and ORF 1 live on a small 
 
 ## Setup
 
-- Futro running Ubuntu, operated remotely over SSH as user `ber`.
+- Futro running Ubuntu, operated remotely over SSH as the local TV-session user.
 - 10.1-inch Beumons HDMI touchscreen monitor. The display identifies itself as `MPI107`; the product description states a native resolution of 1280 × 800. The connection reported 1280 × 800 and 1920 × 1080 modes.
 - HDMI video worked. Touch input was not tested. The monitor was reported to have no speakers, so audio was not verified.
 - Installed MPV, Xorg, xinit, Openbox and Firefox (Ubuntu Snap). KDE and GNOME were not installed.
@@ -24,7 +24,7 @@ Check whether the Futro can display an internet video and ORF 1 live on a small 
 
 ## Remote launch test
 
-Starting Xorg directly from SSH failed because the SSH session did not own the active virtual terminal. A transient systemd service with a PAM login session on `tty2` did successfully run Xorg, Openbox and Firefox as `ber` when the `tty2` getty was stopped first. The launch script lived in `/tmp`, and the service was transient: neither constitutes a persistent installation or boot configuration. Stopping the getty and switching virtual terminals affect the local console; a durable startup design needs separate testing.
+Starting Xorg directly from SSH failed because the SSH session did not own the active virtual terminal. A transient systemd service with a PAM login session did successfully run Xorg, Openbox and Firefox as the local TV-session user when the virtual-terminal getty was stopped first. The launch script lived in `/tmp`, and the service was transient: neither constitutes a persistent installation or boot configuration. Stopping the getty and switching virtual terminals affect the local console; a durable startup design needs separate testing.
 
 The initial launch script used a profile in `/tmp`, which Firefox Snap could not load. Moving the profile into `~/snap/firefox/common/` resolved that problem. Closing the original Firefox instance also ended the X session; the final launch script made the working Firefox instance the session's main application.
 
