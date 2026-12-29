@@ -10,6 +10,7 @@
 - Recognize the Magenta username/password form while its confirmation button is disabled, then wait for the button to enable after filling fields before submitting.
 - Scope Magenta credential detection to the password form, avoid mistaking unrelated text inputs for usernames, and verify both fields are populated before confirmation.
 - Pace the visible Magenta sign-in flow, then return to the dashboard five seconds after submitting the confirmation.
+- Report redacted Magenta sign-in failure stages through the CLI without exposing credentials or page contents.
 
 ## v0.1.2
 

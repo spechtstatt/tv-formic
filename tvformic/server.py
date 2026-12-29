@@ -143,8 +143,13 @@ class Handler(BaseHTTPRequestHandler):
             self.controller.action(data['action'], columns)
         except (ValueError, UnicodeDecodeError, json.JSONDecodeError):
             return self._json(400, {'error': 'Invalid request'})
-        except Exception:
+        except Exception as exc:
             # Never include exception text: the login request contains secrets.
+            if path == '/api/magenta/login':
+                cause = exc.__cause__
+                public_message = getattr(cause, 'public_message', None)
+                if isinstance(public_message, str) and len(public_message) <= 200:
+                    return self._json(503, {'error': public_message})
             return self._json(503, {'error': 'tv-formic administration action failed'})
         return self._json(200, self._state())
 

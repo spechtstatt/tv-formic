@@ -29,9 +29,16 @@ def _post(path, payload):
             'Connection': 'close',
         })
         response = connection.getresponse()
-        response.read(4096)
+        response_body = response.read(4096)
         if response.status != 200:
-            raise RuntimeError('tv-formic could not complete the Magenta browser action')
+            message = 'tv-formic could not complete the Magenta browser action'
+            try:
+                error = json.loads(response_body).get('error')
+            except (json.JSONDecodeError, UnicodeDecodeError, AttributeError):
+                error = None
+            if isinstance(error, str) and 0 < len(error) <= 200:
+                message = error
+            raise RuntimeError(message)
     except (OSError, http.client.HTTPException, TimeoutError):
         raise RuntimeError('tv-formic is not running or Firefox is unavailable') from None
     finally:

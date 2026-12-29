@@ -36,6 +36,14 @@ class BrowserControlError(RuntimeError):
     """Firefox automation is unavailable or the dashboard tab is missing."""
 
 
+class MagentaSignInError(BrowserControlError):
+    """A redacted, operator-safe Magenta sign-in failure detail."""
+
+    def __init__(self, public_message):
+        super().__init__('Magenta sign-in could not be completed')
+        self.public_message = public_message
+
+
 class FirefoxSession:
     """Small WebDriver client for a Firefox started by the television session."""
 
@@ -767,7 +775,18 @@ class FirefoxPlayer:
             return result
         except (BrowserControlError, OSError) as exc:
             _LOG.warning('Magenta sign-in setup failed: %s', type(exc).__name__)
-            raise BrowserControlError('Magenta sign-in page is available for manual completion') from exc
+            if isinstance(exc, BrowserControlError):
+                detail = str(exc)
+                if detail == 'Magenta did not show a supported username/password form':
+                    message = 'Magenta did not show a recognizable username/password form.'
+                elif detail.startswith('Magenta did not accept both credential fields'):
+                    message = ('Magenta showed the form, but both fields were not accepted '
+                               'or confirmation did not become available.')
+                else:
+                    message = 'Firefox could not complete the Magenta form action.'
+            else:
+                message = 'Firefox communication failed during Magenta sign-in.'
+            raise MagentaSignInError(message) from exc
 
     def open_provider_login(self, provider_name, url):
         """Show an approved provider login page without collecting credentials."""
