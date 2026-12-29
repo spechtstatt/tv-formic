@@ -26,6 +26,7 @@ from .credentials import load_magenta
 from .virtual_display import VirtualDisplay
 
 _LOG = logging.getLogger(__name__)
+MAGENTA_HOME_URL = 'https://tv.magenta.at/'
 
 
 class BrowserControlError(RuntimeError):
@@ -168,8 +169,8 @@ class FirefoxSession:
             self._request('POST', '/url', {'url': url})
 
     def _activate_magenta_control(self, pattern):
-        """Activate a matching visible Magenta choice, including custom cards."""
-        return self._request('POST', '/execute/sync', {
+        """Activate a labeled Magenta control with a real WebDriver click."""
+        element = self._request('POST', '/execute/sync', {
             'script': r"""
               const re = new RegExp(arguments[0], 'i');
               const visible = el => {
@@ -181,20 +182,35 @@ class FirefoxSession:
               const label = el => (el.innerText || el.getAttribute('aria-label') ||
                 el.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
               const controls = Array.from(document.querySelectorAll(
-                'button,a,[role="button"],[tabindex],[data-testid],body *'))
+                'button,a,[role="button"],[tabindex],[data-testid]'))
                 .filter(el => visible(el) && label(el).length <= 120 && re.test(label(el)))
                 .sort((a, b) => label(a).length - label(b).length);
               let el = controls[0] || null;
               if (el) el = el.closest('button,a,[role="button"],[tabindex]') || el;
-              if (!el) {
-                const focused = document.activeElement;
-                if (focused && visible(focused) && label(focused).length <= 120 &&
-                    re.test(label(focused))) el = focused;
-              }
+              return el;
+            """, 'args': [pattern]
+        })
+        if element:
+            try:
+                self._request('POST', f"/element/{self._element_id(element)}/click")
+                return True
+            except BrowserControlError:
+                pass
+        if self._magenta_control_has_focus(pattern):
+            self.send_key('Enter')
+            return True
+        return False
+
+    def _magenta_control_has_focus(self, pattern):
+        return self._request('POST', '/execute/sync', {
+            'script': r"""
+              const el = document.activeElement;
               if (!el) return false;
-              el.focus?.();
-              el.click();
-              return true;
+              const r = el.getBoundingClientRect();
+              const label = (el.innerText || el.getAttribute('aria-label') ||
+                el.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
+              return r.width > 0 && r.height > 0 && label.length <= 120 &&
+                new RegExp(arguments[0], 'i').test(label);
             """, 'args': [pattern]
         }) is True
 
@@ -254,7 +270,7 @@ class FirefoxSession:
         """Use Magenta's visible sign-in form; never inspect or log field values."""
         with self._lock:
             if not self.stream_handle:
-                self.open_stream('https://tv.magenta.at/')
+                self.open_stream(MAGENTA_HOME_URL)
             self._request('POST', '/window', {'handle': self.stream_handle})
             self._require_magenta_origin()
 
@@ -332,7 +348,7 @@ class FirefoxSession:
 
     def send_key(self, key):
         """Send a WebDriver keyboard action to the currently focused page control."""
-        values = {'Space': '\uE00D', 'Tab': '\uE004'}
+        values = {'Space': '\uE00D', 'Tab': '\uE004', 'Enter': '\uE007'}
         value = values.get(key, key if len(key) == 1 else None)
         if value is None:
             raise ValueError('unsupported browser key')
@@ -695,7 +711,7 @@ class FirefoxPlayer:
             if self._session is None:
                 self._session = self._session_factory()
                 self._session.connect()
-            self._session.open_stream('https://tv.magenta.at/')
+            self._session.open_stream(MAGENTA_HOME_URL)
             self._session.present_stream()
             result = self._session.enter_magenta_credentials(username, password)
             self._status = PlaybackStatus('manual', 'magenta_login_submitted')

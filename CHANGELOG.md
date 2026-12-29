@@ -6,7 +6,7 @@
 - Add a lightweight installer update command that skips APT and restarts the TV service only when active.
 - Link the installed `tvf` CLI into `/usr/local/bin` and remove only that link on uninstall.
 - Separate Magenta credential storage (`tvf magenta credentials set`) from explicit browser login (`tvf magenta login`); reuse saved credentials for one automatic attempt when a channel requires sign-in.
-- Find and activate Magenta's username/password onboarding card even when it is rendered as a custom non-button element.
+- Follow Magenta's home-page sign-in path and activate the exact username/password choice with a WebDriver click, with a focused-key fallback for custom cards.
 
 ## v0.1.2
 
