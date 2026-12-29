@@ -62,6 +62,7 @@ class FirefoxSession:
         self.stream_handle = None
         self._virtual_display = VirtualDisplay()
         self._stage_geometry = None
+        self.magenta_stage = 'connecting to Firefox'
         self._lock = threading.RLock()
 
     def _request(self, method, path, body=None):
@@ -301,6 +302,7 @@ class FirefoxSession:
     def enter_magenta_credentials(self, username, password):
         """Use Magenta's visible sign-in form; never inspect or log field values."""
         with self._lock:
+            self.magenta_stage = 'checking the current Magenta page'
             if not self.stream_handle:
                 self.open_stream(MAGENTA_HOME_URL)
             self._request('POST', '/window', {'handle': self.stream_handle})
@@ -310,24 +312,33 @@ class FirefoxSession:
             # route can first show a card-style onboarding choice. Magenta has
             # used non-button elements for these cards, so activate the exact
             # username/password label across standard and custom controls.
+            self.magenta_stage = 'checking for the username and password form'
             fields = self._magenta_login_fields()
             if not fields:
                 # The public landing page first opens Magenta's onboarding
                 # choices. Activate that transition, then the username/password
                 # choice. Poll between actions so the next click is never sent
                 # to a stale page while the SPA is changing views.
+                self.magenta_stage = 'opening Magenta sign-in options'
                 self._activate_magenta_control('anmelden')
+                self.magenta_stage = 'waiting for Magenta sign-in options'
                 fields = self._wait_for_magenta_login_fields(timeout=6.0)
             if not fields:
+                self.magenta_stage = 'selecting username and password sign-in'
                 self._activate_magenta_control('benutzername\\s+und\\s+passwort')
+                self.magenta_stage = 'waiting for the username and password form'
                 fields = self._wait_for_magenta_login_fields(timeout=10.0)
             if not fields:
                 # A failed first activation can leave the homepage unchanged.
                 # One verified retry handles transient overlays/late hydration.
+                self.magenta_stage = 'retrying Magenta sign-in options'
                 self._activate_magenta_control('anmelden')
+                self.magenta_stage = 'waiting for Magenta sign-in options'
                 fields = self._wait_for_magenta_login_fields(timeout=6.0)
             if not fields:
+                self.magenta_stage = 'retrying username and password sign-in'
                 self._activate_magenta_control('benutzername\\s+und\\s+passwort')
+                self.magenta_stage = 'waiting for the username and password form'
                 fields = self._wait_for_magenta_login_fields(timeout=10.0)
 
             if not fields:
@@ -336,6 +347,7 @@ class FirefoxSession:
             self._require_magenta_origin()
             time.sleep(MAGENTA_FORM_SETTLE_SECONDS)
 
+            self.magenta_stage = 'entering the saved credentials'
             user_id = self._element_id(fields['username'])
             password_id = self._element_id(fields['password'])
             submit_id = self._element_id(fields['submit'])
@@ -345,6 +357,7 @@ class FirefoxSession:
                 self._request('POST', path + '/value', {'text': value, 'value': list(value)})
 
             time.sleep(MAGENTA_CREDENTIAL_SETTLE_SECONDS)
+            self.magenta_stage = 'waiting for confirmation to become available'
             deadline = time.monotonic() + 5.0
             while time.monotonic() < deadline:
                 fields = self._magenta_login_fields()
@@ -357,7 +370,9 @@ class FirefoxSession:
                 raise BrowserControlError(
                     'Magenta did not accept both credential fields or enable confirmation')
 
+            self.magenta_stage = 'clicking the confirmation button'
             self._request('POST', f'/element/{submit_id}/click')
+            self.magenta_stage = 'waiting for Magenta to respond'
             time.sleep(MAGENTA_RESULT_SETTLE_SECONDS)
             return 'submitted'
 
@@ -784,17 +799,25 @@ class FirefoxPlayer:
             self._keys.start(forward)
             if self._session is None:
                 self._session = self._session_factory()
+                self._session.magenta_stage = 'connecting to Firefox'
                 self._session.connect()
+            self._session.magenta_stage = 'opening the Magenta page'
             self._session.open_stream(MAGENTA_HOME_URL)
             if self._session.staging:
+                self._session.magenta_stage = 'waiting for the Magenta page to load'
                 self._session.wait_for_stream_document()
+            self._session.magenta_stage = 'showing the Magenta page'
             self._session.present_stream()
             result = self._session.enter_magenta_credentials(username, password)
+            self._session.magenta_stage = 'returning to the dashboard'
             self._session.close_stream(show_dashboard=True)
             self._status = PlaybackStatus('stopped')
             return result
         except (BrowserControlError, OSError) as exc:
-            _LOG.warning('Magenta sign-in setup failed: %s', type(exc).__name__)
+            stage = (self._session.magenta_stage if self._session is not None else
+                     'connecting to Firefox')
+            _LOG.warning('Magenta sign-in failed at stage %s (%s)', stage,
+                         type(exc).__name__)
             if isinstance(exc, BrowserControlError):
                 detail = str(exc)
                 if detail == 'Magenta did not show a supported username/password form':
@@ -805,7 +828,7 @@ class FirefoxPlayer:
                     message = ('Magenta showed the form, but both fields were not accepted '
                                'or confirmation did not become available.')
                 else:
-                    message = 'Firefox could not complete the Magenta form action.'
+                    message = f'Magenta sign-in failed while {stage}.'
             else:
                 message = 'Firefox communication failed during Magenta sign-in.'
             raise MagentaSignInError(message) from exc
