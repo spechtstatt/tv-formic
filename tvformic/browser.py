@@ -374,6 +374,24 @@ class FirefoxSession:
                 self._request('POST', '/window', {'handle': self.stream_handle})
                 self._request('POST', '/window/rect', self._stage_geometry[1])
 
+    def wait_for_stream_document(self, timeout=20.0):
+        """Keep the provider window staged until its initial document is ready."""
+        if not self.stream_handle:
+            raise BrowserControlError('provider tab is not open')
+        with self._lock:
+            self._request('POST', '/window', {'handle': self.stream_handle})
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                ready = self._request('POST', '/execute/sync', {
+                    'script': 'return document.readyState !== "loading" && '
+                              'Boolean(document.body && document.body.childElementCount);',
+                    'args': []
+                })
+                if ready is True:
+                    return
+                time.sleep(0.1)
+        raise BrowserControlError('Provider page did not become ready before presentation')
+
     def inspect_video(self, provider_observer=None):
         if not self.stream_handle:
             raise BrowserControlError('provider tab is not open')
@@ -768,6 +786,8 @@ class FirefoxPlayer:
                 self._session = self._session_factory()
                 self._session.connect()
             self._session.open_stream(MAGENTA_HOME_URL)
+            if self._session.staging:
+                self._session.wait_for_stream_document()
             self._session.present_stream()
             result = self._session.enter_magenta_credentials(username, password)
             self._session.close_stream(show_dashboard=True)
@@ -779,6 +799,8 @@ class FirefoxPlayer:
                 detail = str(exc)
                 if detail == 'Magenta did not show a supported username/password form':
                     message = 'Magenta did not show a recognizable username/password form.'
+                elif detail == 'Provider page did not become ready before presentation':
+                    message = 'Magenta did not finish loading before the sign-in flow timed out.'
                 elif detail.startswith('Magenta did not accept both credential fields'):
                     message = ('Magenta showed the form, but both fields were not accepted '
                                'or confirmation did not become available.')
@@ -808,6 +830,8 @@ class FirefoxPlayer:
                 self._session = self._session_factory()
                 self._session.connect()
             self._session.open_stream(url)
+            if self._session.staging:
+                self._session.wait_for_stream_document()
             self._session.present_stream()
             self._source = None
             self._presented = True
