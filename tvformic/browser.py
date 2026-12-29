@@ -27,6 +27,9 @@ from .virtual_display import VirtualDisplay
 
 _LOG = logging.getLogger(__name__)
 MAGENTA_HOME_URL = 'https://tv.magenta.at/'
+MAGENTA_FORM_SETTLE_SECONDS = 1.0
+MAGENTA_CREDENTIAL_SETTLE_SECONDS = 5.0
+MAGENTA_RESULT_SETTLE_SECONDS = 5.0
 
 
 class BrowserControlError(RuntimeError):
@@ -323,6 +326,7 @@ class FirefoxSession:
                 raise BrowserControlError('Magenta did not show a supported username/password form')
 
             self._require_magenta_origin()
+            time.sleep(MAGENTA_FORM_SETTLE_SECONDS)
 
             user_id = self._element_id(fields['username'])
             password_id = self._element_id(fields['password'])
@@ -332,7 +336,8 @@ class FirefoxSession:
                 self._request('POST', path + '/clear')
                 self._request('POST', path + '/value', {'text': value, 'value': list(value)})
 
-            deadline = time.monotonic() + 8.0
+            time.sleep(MAGENTA_CREDENTIAL_SETTLE_SECONDS)
+            deadline = time.monotonic() + 5.0
             while time.monotonic() < deadline:
                 fields = self._magenta_login_fields()
                 if (fields and fields.get('filled') is True and
@@ -345,6 +350,7 @@ class FirefoxSession:
                     'Magenta did not accept both credential fields or enable confirmation')
 
             self._request('POST', f'/element/{submit_id}/click')
+            time.sleep(MAGENTA_RESULT_SETTLE_SECONDS)
             return 'submitted'
 
     def _require_magenta_origin(self):
@@ -756,7 +762,8 @@ class FirefoxPlayer:
             self._session.open_stream(MAGENTA_HOME_URL)
             self._session.present_stream()
             result = self._session.enter_magenta_credentials(username, password)
-            self._status = PlaybackStatus('manual', 'magenta_login_submitted')
+            self._session.close_stream(show_dashboard=True)
+            self._status = PlaybackStatus('stopped')
             return result
         except (BrowserControlError, OSError) as exc:
             _LOG.warning('Magenta sign-in setup failed: %s', type(exc).__name__)

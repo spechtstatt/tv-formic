@@ -83,7 +83,7 @@ def main(argv=None):
             username = None
             password = None
         print('Stored credentials submitted to the official Magenta page in Firefox.')
-        print('Finish any additional verification on screen, then run: tvf magenta home')
+        print('Firefox returned to the dashboard. Select a Magenta channel to check access.')
         return 0
     if args == ['forget']:
         try:
