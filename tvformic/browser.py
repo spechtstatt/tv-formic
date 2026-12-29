@@ -169,7 +169,7 @@ class FirefoxSession:
             self._request('POST', '/url', {'url': url})
 
     def _activate_magenta_control(self, pattern):
-        """Activate a labeled Magenta control with a real WebDriver click."""
+        """Focus and keyboard-activate the exact labeled Magenta control."""
         element = self._request('POST', '/execute/sync', {
             'script': r"""
               const re = new RegExp(arguments[0], 'i');
@@ -187,12 +187,13 @@ class FirefoxSession:
                 .sort((a, b) => label(a).length - label(b).length);
               let el = controls[0] || null;
               if (el) el = el.closest('button,a,[role="button"],[tabindex]') || el;
+              if (el) el.focus?.();
               return el;
             """, 'args': [pattern]
         })
         if element:
             try:
-                self._request('POST', f"/element/{self._element_id(element)}/click")
+                self.send_key('Enter')
                 return True
             except BrowserControlError:
                 pass
