@@ -75,6 +75,15 @@ class FirefoxSession:
             with self._opener(request, timeout=self.timeout) as response:
                 payload = response.read(2_000_000)
         except HTTPError as exc:
+            try:
+                error = json.loads(exc.read(65536)).get('value', {}).get('error')
+            except (ValueError, AttributeError, OSError):
+                error = None
+            allowed = {'stale element reference', 'element not interactable',
+                       'element click intercepted', 'invalid element state',
+                       'no such element', 'invalid argument', 'unknown error'}
+            if error in allowed:
+                raise BrowserControlError(f'Firefox WebDriver: {error}') from exc
             raise BrowserControlError(f'Firefox remote-control {method} {path.split("?")[0]} returned HTTP {exc.code}') from exc
         except (OSError, URLError, TimeoutError) as exc:
             raise BrowserControlError(f'Firefox remote-control {method} {path.split("?")[0]} failed ({type(exc).__name__})') from exc
@@ -838,7 +847,10 @@ class FirefoxPlayer:
                     message = ('Magenta showed the form, but both fields were not accepted '
                                'or confirmation did not become available.')
                 else:
+                    category = detail.removeprefix('Firefox WebDriver: ') if detail.startswith('Firefox WebDriver: ') else None
                     message = f'Magenta sign-in failed while {stage}.'
+                    if category:
+                        message += f' Firefox reported: {category}.'
             else:
                 message = 'Firefox communication failed during Magenta sign-in.'
             raise MagentaSignInError(message) from exc
