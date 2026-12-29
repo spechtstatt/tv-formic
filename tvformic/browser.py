@@ -169,34 +169,38 @@ class FirefoxSession:
             self._request('POST', '/url', {'url': url})
 
     def _activate_magenta_control(self, pattern):
-        """Focus and keyboard-activate the exact labeled Magenta control."""
+        """Activate the exact labeled Magenta control through WebDriver."""
         element = self._request('POST', '/execute/sync', {
             'script': r"""
               const re = new RegExp(arguments[0], 'i');
               const visible = el => {
                 const r = el.getBoundingClientRect();
-                return r.width > 0 && r.height > 0 && !el.disabled &&
+                return r.width > 0 && r.height > 0 &&
+                  r.right > 0 && r.bottom > 0 &&
+                  r.left < innerWidth && r.top < innerHeight && !el.disabled &&
                   getComputedStyle(el).visibility !== 'hidden' &&
                   getComputedStyle(el).display !== 'none';
               };
               const label = el => (el.innerText || el.getAttribute('aria-label') ||
                 el.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
-              const controls = Array.from(document.querySelectorAll(
-                'button,a,[role="button"],[tabindex],[data-testid]'))
+              const semantic = Array.from(document.querySelectorAll(
+                'button,a,[role="button"]'))
                 .filter(el => visible(el) && label(el).length <= 120 && re.test(label(el)))
                 .sort((a, b) => label(a).length - label(b).length);
-              let el = controls[0] || null;
-              if (el) el = el.closest('button,a,[role="button"],[tabindex]') || el;
+              const custom = Array.from(document.querySelectorAll('[tabindex],[data-testid]'))
+                .filter(el => visible(el) && label(el).length <= 120 && re.test(label(el)))
+                .sort((a, b) => label(a).length - label(b).length);
+              let el = semantic[0] || custom[0] || null;
               if (el) el.focus?.();
               return el;
             """, 'args': [pattern]
         })
         if element:
             try:
-                self.send_key('Enter')
+                self._request('POST', f"/element/{self._element_id(element)}/click")
                 return True
-            except BrowserControlError:
-                pass
+            except BrowserControlError as exc:
+                _LOG.debug('Magenta WebDriver control click failed: %s', type(exc).__name__)
         if self._magenta_control_has_focus(pattern):
             self.send_key('Enter')
             return True
@@ -282,18 +286,26 @@ class FirefoxSession:
             # route can first show a card-style onboarding choice. Magenta has
             # used non-button elements for these cards, so activate the exact
             # username/password label across standard and custom controls.
-            if not self._magenta_login_fields():
-                if not self._activate_magenta_control('benutzername\\s+und\\s+passwort'):
-                    self._activate_magenta_control('anmelden')
-                fields = self._wait_for_magenta_login_fields()
-                if fields is None:
-                    self._activate_magenta_control('benutzername\\s+und\\s+passwort')
-                    fields = self._wait_for_magenta_login_fields()
-            else:
-                fields = self._magenta_login_fields()
-
+            fields = self._magenta_login_fields()
             if not fields:
-                fields = self._wait_for_magenta_login_fields()
+                # The public landing page first opens Magenta's onboarding
+                # choices. Activate that transition, then the username/password
+                # choice. Poll between actions so the next click is never sent
+                # to a stale page while the SPA is changing views.
+                self._activate_magenta_control('anmelden')
+                fields = self._wait_for_magenta_login_fields(timeout=6.0)
+            if not fields:
+                self._activate_magenta_control('benutzername\\s+und\\s+passwort')
+                fields = self._wait_for_magenta_login_fields(timeout=10.0)
+            if not fields:
+                # A failed first activation can leave the homepage unchanged.
+                # One verified retry handles transient overlays/late hydration.
+                self._activate_magenta_control('anmelden')
+                fields = self._wait_for_magenta_login_fields(timeout=6.0)
+            if not fields:
+                self._activate_magenta_control('benutzername\\s+und\\s+passwort')
+                fields = self._wait_for_magenta_login_fields(timeout=10.0)
+
             if not fields:
                 raise BrowserControlError('Magenta did not show a supported username/password form')
 
