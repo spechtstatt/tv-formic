@@ -347,13 +347,23 @@ class FirefoxSession:
             self._require_magenta_origin()
             time.sleep(MAGENTA_FORM_SETTLE_SECONDS)
 
-            self.magenta_stage = 'entering the saved credentials'
-            user_id = self._element_id(fields['username'])
-            password_id = self._element_id(fields['password'])
-            submit_id = self._element_id(fields['submit'])
-            for element_id, value in ((user_id, username), (password_id, password)):
+            for name, value in (('username', username), ('password', password)):
+                # The provider may replace form controls after each edit.
+                # Obtain a fresh element reference for each field.
+                self.magenta_stage = f'locating the {name} field'
+                fields = self._magenta_login_fields()
+                if not fields:
+                    raise BrowserControlError('Magenta login form disappeared during entry')
+                element_id = self._element_id(fields[name])
                 path = f'/element/{element_id}'
+                self.magenta_stage = f'clearing the {name} field'
                 self._request('POST', path + '/clear')
+                self.magenta_stage = f'locating the {name} field after clearing'
+                fields = self._magenta_login_fields()
+                if not fields:
+                    raise BrowserControlError('Magenta login form disappeared during entry')
+                path = f"/element/{self._element_id(fields[name])}"
+                self.magenta_stage = f'entering the {name}'
                 self._request('POST', path + '/value', {'text': value, 'value': list(value)})
 
             time.sleep(MAGENTA_CREDENTIAL_SETTLE_SECONDS)
