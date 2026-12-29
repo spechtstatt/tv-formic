@@ -230,13 +230,26 @@ class FirefoxSession:
           const inputs = Array.from(document.querySelectorAll('input'))
             .filter(el => visible(el) && !el.disabled);
           const password = inputs.find(el => el.type === 'password');
-          const username = inputs.find(el => el !== password &&
-            (/username|email|user/i.test([el.name, el.id, el.autocomplete,
-              el.getAttribute('aria-label'), el.placeholder].join(' ')) ||
-             ['email','text','tel'].includes(el.type)));
-          const submit = Array.from(document.querySelectorAll('button,input[type="submit"]'))
-            .find(el => visible(el) && (el.type === 'submit' ||
-              /bestätigen|anmelden|login/i.test(el.innerText || el.value || '')));
+          const form = password && (password.form || password.closest('form'));
+          const scopedInputs = form ? inputs.filter(el => el.form === form) : inputs;
+          const describe = el => [el.name, el.id, el.autocomplete,
+            el.getAttribute('aria-label'), el.placeholder,
+            ...(Array.from(el.labels || []).map(label => label.innerText))]
+            .filter(Boolean).join(' ');
+          const usernameCandidates = scopedInputs.filter(el => el !== password);
+          const explicitUsername = usernameCandidates
+            .filter(el => /username|user.?id|email|benutzername/i.test(describe(el)))
+            .sort((a, b) => describe(b).length - describe(a).length);
+          const username = explicitUsername[0] ||
+            (usernameCandidates.length === 1 ? usernameCandidates[0] : null);
+          const submitScope = form || (password && password.parentElement &&
+            password.parentElement.parentElement) || document;
+          const submit = Array.from(submitScope.querySelectorAll(
+            'button,input[type="submit"],input[type="button"]'))
+            .filter(el => visible(el) && (/bestätigen|anmelden|login/i.test(
+              el.innerText || el.value || el.getAttribute('aria-label') || '') ||
+              el.type === 'submit'))
+            .sort((a, b) => (a.disabled ? 1 : 0) - (b.disabled ? 1 : 0))[0];
           return username && password && submit ? {
             username, password, submit,
             filled: Boolean(username.value && password.value),
@@ -322,12 +335,14 @@ class FirefoxSession:
             deadline = time.monotonic() + 8.0
             while time.monotonic() < deadline:
                 fields = self._magenta_login_fields()
-                if fields and fields.get('submitEnabled') is True:
+                if (fields and fields.get('filled') is True and
+                        fields.get('submitEnabled') is True):
                     submit_id = self._element_id(fields['submit'])
                     break
                 time.sleep(0.2)
             else:
-                raise BrowserControlError('Magenta did not enable the sign-in confirmation button')
+                raise BrowserControlError(
+                    'Magenta did not accept both credential fields or enable confirmation')
 
             self._request('POST', f'/element/{submit_id}/click')
             return 'submitted'
