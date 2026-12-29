@@ -68,6 +68,10 @@ class FirefoxSession:
     def _request(self, method, path, body=None):
         if self._base_url is None:
             raise BrowserControlError('Firefox remote control is not connected')
+        # WebDriver POST commands without parameters still require a JSON
+        # object (for example element clear and click in geckodriver).
+        if body is None and method == 'POST':
+            body = {}
         data = None if body is None else json.dumps(body).encode('utf-8')
         request = Request(self._base_url + path, data=data, method=method,
                           headers={'Content-Type': 'application/json'})
