@@ -7,6 +7,7 @@
 - Link the installed `tvf` CLI into `/usr/local/bin` and remove only that link on uninstall.
 - Separate Magenta credential storage (`tvf magenta credentials set`) from explicit browser login (`tvf magenta login`); reuse saved credentials for one automatic attempt when a channel requires sign-in.
 - Follow Magenta's home-page sign-in path and press Enter on the exact focused sign-in control; DOM clicks were ignored by the observed client-side page.
+- Recognize the Magenta username/password form while its confirmation button is disabled, then wait for the button to enable after filling fields before submitting.
 
 ## v0.1.2
 

@@ -219,11 +219,12 @@ class FirefoxSession:
         return self._request('POST', '/execute/sync', {'script': r"""
           const visible = el => {
             const r = el.getBoundingClientRect();
-            return r.width > 0 && r.height > 0 && !el.disabled &&
+            return r.width > 0 && r.height > 0 &&
               getComputedStyle(el).visibility !== 'hidden' &&
               getComputedStyle(el).display !== 'none';
           };
-          const inputs = Array.from(document.querySelectorAll('input')).filter(visible);
+          const inputs = Array.from(document.querySelectorAll('input'))
+            .filter(el => visible(el) && !el.disabled);
           const password = inputs.find(el => el.type === 'password');
           const username = inputs.find(el => el !== password &&
             (/username|email|user/i.test([el.name, el.id, el.autocomplete,
@@ -234,7 +235,8 @@ class FirefoxSession:
               /bestätigen|anmelden|login/i.test(el.innerText || el.value || '')));
           return username && password && submit ? {
             username, password, submit,
-            filled: Boolean(username.value && password.value)
+            filled: Boolean(username.value && password.value),
+            submitEnabled: !submit.disabled
           } : null;
         """, 'args': []})
 
@@ -243,7 +245,8 @@ class FirefoxSession:
         with self._lock:
             self._require_magenta_origin()
             fields = self._magenta_login_fields()
-            if not fields or fields.get('filled') is not True:
+            if (not fields or fields.get('filled') is not True or
+                    fields.get('submitEnabled') is not True):
                 return False
             self._request('POST', f"/element/{self._element_id(fields['submit'])}/click")
             return True
@@ -303,6 +306,17 @@ class FirefoxSession:
                 path = f'/element/{element_id}'
                 self._request('POST', path + '/clear')
                 self._request('POST', path + '/value', {'text': value, 'value': list(value)})
+
+            deadline = time.monotonic() + 8.0
+            while time.monotonic() < deadline:
+                fields = self._magenta_login_fields()
+                if fields and fields.get('submitEnabled') is True:
+                    submit_id = self._element_id(fields['submit'])
+                    break
+                time.sleep(0.2)
+            else:
+                raise BrowserControlError('Magenta did not enable the sign-in confirmation button')
+
             self._request('POST', f'/element/{submit_id}/click')
             return 'submitted'
 

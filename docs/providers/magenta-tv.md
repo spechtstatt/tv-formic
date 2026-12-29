@@ -100,8 +100,9 @@ on purpose.
 
    This opens the official `https://tv.magenta.at/` home page in the existing
    Firefox session, focuses and presses Enter on **Anmelden**, then does the
-   same for **Benutzername und Passwort** before submitting saved values only
-   to Magenta. The service must be running
+   same for **Benutzername und Passwort**. It fills the saved values, waits for
+   **Bestätigen** to become enabled, and submits only to Magenta. The service
+   must be running
    with Firefox attached through Marionette. The page remains visible if a
    person needs to finish sign-in or extra verification. When done, return to
    tv-formic over SSH with:
