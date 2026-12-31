@@ -6,6 +6,22 @@ from tvformic.virtual_display import VirtualDisplay
 
 class VirtualDisplayTests(unittest.TestCase):
     @patch.dict('os.environ', {'DISPLAY': ':0'})
+    def test_late_connected_display_does_not_expand_framebuffer(self):
+        display = VirtualDisplay()
+        display.executable = 'xrandr'
+        commands = []
+        def run(*args):
+            commands.append(args)
+            if args == ('--query',):
+                return 'Screen 0: current 1366 x 768\nHDMI-2 connected primary 1366x768+0+0\n'
+            if args == ('--listmonitors',):
+                return 'Monitors: 1\n 0: +*HDMI-2 1366/698x768/393+0+0 HDMI-2\n'
+            self.fail(f'unexpected display change: {args}')
+        display._run = run
+        self.assertIsNone(display.prepare({'x': 0, 'y': 0}, allow_create=False))
+        self.assertEqual(commands, [('--query',), ('--listmonitors',)])
+
+    @patch.dict('os.environ', {'DISPLAY': ':0'})
     def test_derives_geometry_and_restores_owned_monitor(self):
         display = VirtualDisplay()
         display.executable = 'xrandr'

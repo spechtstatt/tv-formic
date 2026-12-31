@@ -174,7 +174,7 @@ class FirefoxSession:
                 self.close_stream()
             self.focus_dashboard()
             dashboard = self._request('GET', '/window/rect')
-            self._stage_geometry = self._virtual_display.prepare(dashboard)
+            self._stage_geometry = self._virtual_display.prepare(dashboard, allow_create=False)
             self.staging = self._stage_geometry is not None
             if self.staging:
                 # XRandR grows the root framebuffer for staging. Keep the

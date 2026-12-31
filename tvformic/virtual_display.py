@@ -24,7 +24,7 @@ class VirtualDisplay:
         return subprocess.run([self.executable, *args], check=True, text=True,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=5).stdout
 
-    def prepare(self, dashboard):
+    def prepare(self, dashboard, *, allow_create=True):
         if not self.executable or not os.environ.get('DISPLAY'):
             return None
         try:
@@ -44,6 +44,10 @@ class VirtualDisplay:
                 if not match or tuple(map(int, match.groups())) != (w, h, x + w, y):
                     return None
             else:
+                # Creating a staging monitor after Firefox enters kiosk mode
+                # can resize the dashboard to the entire X framebuffer.
+                if not allow_create:
+                    return None
                 old_w, old_h = map(int, screen.groups())
                 self.original_size = (old_w, old_h)
                 self._run('--fb', f'{max(old_w, x + 2*w)}x{max(old_h, y + h)}')
